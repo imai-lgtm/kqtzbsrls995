@@ -535,3 +535,36 @@ html:not(.land) .rotate-tip.tip-up { bottom: calc(var(--u) * 45); }
 html.land .tray { right: calc(var(--u) * 13); }
 html.land .chips { right: calc(var(--u) * 13); }
 .order li { letter-spacing: -.03em; }
+
+/* ---------- 得意スキル ---------- */
+.select .skillcard { position: relative; width: 100%; max-width: calc(var(--u) * 92); padding: calc(var(--u) * 6) calc(var(--u) * 6) calc(var(--u) * 5); border-radius: calc(var(--u) * 4); text-align: center; color: #fff; background: linear-gradient(160deg, #0b1f4d, #0a4fd6); box-shadow: 0 0 0 calc(var(--u) * .8) var(--yellow), 0 calc(var(--u) * 2) calc(var(--u) * 10) rgba(0, 0, 0, .5); overflow: hidden; animation: tagSlam .45s cubic-bezier(.2, 1.5, .4, 1) both; }
+.select .skillcard::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 2); background: repeating-linear-gradient(-45deg, var(--yellow) 0 calc(var(--u) * 3), #111 calc(var(--u) * 3) calc(var(--u) * 6)); }
+.select .skillcard small { display: block; font-family: Oswald, sans-serif; font-size: calc(var(--u) * 5); letter-spacing: .25em; color: var(--yellow); }
+.select .skillcard .from { margin: calc(var(--u) * 1.5) 0 0; font-size: calc(var(--u) * 3.4); font-weight: 700; color: #c9d6f0; }
+.select .skillcard h2 { margin: calc(var(--u) * 1) 0 calc(var(--u) * 2); font-size: calc(var(--u) * 9); line-height: 1.2; color: #fff; text-shadow: 0 calc(var(--u) * .6) 0 #000; }
+.select .skillcard .eff { margin: 0; font-size: calc(var(--u) * 3.9); font-weight: 900; line-height: 1.5; background: rgba(255, 255, 255, .12); border-radius: calc(var(--u) * 2); padding: calc(var(--u) * 2) calc(var(--u) * 3); }
+.select .skillcard .bonus { margin: calc(var(--u) * 2.5) 0 0; font-weight: 900; font-size: calc(var(--u) * 3.8); }
+.select .skillcard .bonus b { font-family: Oswald, sans-serif; color: var(--yellow); font-size: 1.5em; }
+.select .opt.go { margin-top: calc(var(--u) * 4); width: 100%; max-width: calc(var(--u) * 92); justify-content: center; background: linear-gradient(180deg, #ffe06a, var(--yellow)); }
+.select .opt.go b { font-size: calc(var(--u) * 5.2); color: var(--navy); }
+.select .back { margin-top: calc(var(--u) * 3); background: none; border: 0; color: #c9d6f0; font-weight: 700; font-size: calc(var(--u) * 3.4); text-decoration: underline; }
+/* 作業中の「得意スキル発動中」 */
+.perkbadge { position: absolute; left: calc(var(--u) * 3); top: calc(var(--u) * 21); z-index: 5; display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * .6) calc(var(--u) * 2.4) calc(var(--u) * .6) calc(var(--u) * .6); border-radius: 999px; background: linear-gradient(90deg, #0b1f4d, #0a4fd6); color: #fff; font-weight: 900; font-size: calc(var(--u) * 3.2); box-shadow: 0 0 0 calc(var(--u) * .4) var(--yellow), 0 0 calc(var(--u) * 4) rgba(255, 198, 26, .7); pointer-events: none; animation: perkGlow 1.6s ease-in-out infinite; }
+.perkbadge i { font-style: normal; background: var(--yellow); color: var(--navy); border-radius: 999px; padding: 0 calc(var(--u) * 1.8); font-size: calc(var(--u) * 2.8); }
+.perkbadge b { font-family: Oswald, sans-serif; color: var(--yellow); font-size: 1.15em; }
+@keyframes perkGlow { 50% { box-shadow: 0 0 0 calc(var(--u) * .4) var(--yellow), 0 0 calc(var(--u) * 7) rgba(255, 198, 26, 1); } }
+html.land .perkbadge { top: calc(var(--u) * 19); }
+/* カットインの「得意が生きる作業！」 */
+.cutin .ci-txt .ci-perk { margin-top: calc(var(--u) * 1); display: inline-block; background: var(--yellow); color: var(--navy) !important; font-weight: 900 !important; padding: 0 calc(var(--u) * 2); border-radius: calc(var(--u) * .8); }
+/* スキル発動の帯（黄色地） */
+.fx .cutin.skill { animation: ciFade 2.6s forwards; }
+.cutin.skill .ci-band { background: linear-gradient(90deg, rgba(120, 70, 0, .95), rgba(255, 170, 0, .95) 50%, rgba(120, 70, 0, .95)); animation: ciIn .45s cubic-bezier(.2, 1.2, .3, 1) both, ciOut .35s ease-in 2.2s forwards; }
+.cutin.skill .ci-no small, .cutin.skill .ci-txt small { color: #fff; }
+.cutin.skill .ci-txt p { color: #fff6d0; font-weight: 900; }
+/* ①：得意なら付ける場所が金色に光る */
+.mk.hint .dot { width: calc(var(--u) * 14); height: calc(var(--u) * 14); background: rgba(255, 198, 26, .6); box-shadow: 0 0 calc(var(--u) * 6) rgba(255, 198, 26, 1); }
+.mk.hint .lbl { background: var(--yellow); color: var(--navy); }
+/* 結果画面 */
+.perkres { margin: calc(var(--u) * 1) auto 0; text-align: center; font-weight: 900; font-size: calc(var(--u) * 3.6); color: #fff; }
+.perkres i { font-style: normal; background: var(--yellow); color: var(--navy); border-radius: 999px; padding: 0 calc(var(--u) * 2); margin-right: calc(var(--u) * 1.5); font-size: .85em; }
+.perkres b { font-family: Oswald, sans-serif; color: var(--yellow); font-size: 1.3em; }

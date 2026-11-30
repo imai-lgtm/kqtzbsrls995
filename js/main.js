@@ -129,9 +129,16 @@ const CUTIN = {
   inspect: ['04', '寝屋川工場', '整備士の仕事', 'INSPECTION', 'リフトで上げた車を、1台ずつ点検する'],
   final: ['05', '本社工場', '営業の完成検査', 'FINAL CHECK', '依頼書どおりか確かめて、販売店に納車する'],
 };
+function showSkillLive() {
+  const o = perkInfo(); if (!o) return;
+  const el = h(`<div class="cutin skill"><div class="ci-band"><span class="ci-no"><small>SKILL</small><b>!!</b></span><div class="ci-txt"><small>${esc(o.label === 'その他' ? 'キミ' : o.label)}の経験が生きた</small><h2>${esc(o.skill)}</h2><p>ボーナス +200点</p></div></div></div>`);
+  fx.appendChild(el);
+  audio.sfx('whoosh'); setTimeout(() => { audio.sfx('shakin'); buzz([20, 30, 50]); const b = el.querySelector('.ci-no'); if (b) burst(...centerOf(b), 20, 'star', 1.5); }, 260 / TS);
+  setTimeout(() => el.remove(), 2600 / TS);
+}
 function showCutin(phase) {
   const c = CUTIN[phase]; if (!c) return;
-  const el = h(`<div class="cutin"><div class="ci-band"><span class="ci-no"><small>STAGE</small><b>${c[0]}</b></span><div class="ci-txt"><small>${esc(c[3])}</small><span class="ci-place">${esc(c[1])}</span><h2>${esc(c[2])}</h2><p>${esc(c[4])}</p></div></div></div>`);
+  const el = h(`<div class="cutin"><div class="ci-band"><span class="ci-no"><small>STAGE</small><b>${c[0]}</b></span><div class="ci-txt"><small>${esc(c[3])}</small><span class="ci-place">${esc(c[1])}</span><h2>${esc(c[2])}</h2><p>${esc(c[4])}</p>${A.perk(phase) ? `<p class="ci-perk">得意スキル「${esc(perkInfo().skill)}」が生きる作業！</p>` : ''}</div></div></div>`);
   fx.appendChild(el);
   audio.sfx('whoosh');
   setTimeout(() => audio.sfx('shakin'), 520 / TS);
@@ -153,6 +160,7 @@ function build() {
   if (S.phase !== 'title') audio.bgm(['plan', 'weld', 'wood', 'inspect', 'final'].includes(S.phase) ? 'bgm_work' : ['result', 'cards', 'recruit'].includes(S.phase) ? 'bgm_end' : 'bgm_main');
   ({ title: buildTitle, select: buildSelect, talk: buildTalk, plan: buildPlan, weld: buildWeld, wood: buildWood, inspect: buildInspect, final: buildFinal, result: buildResult, cards: buildCards, recruit: buildRecruit }[S.phase])();
   if (CUTIN[S.phase] && !new URLSearchParams(location.search).has('nocut')) showCutin(S.phase);
+  if (CUTIN[S.phase] && A.perk(S.phase)) { const o = perkInfo(); ui.appendChild(h(`<div class="perkbadge"><i>得意</i>${esc(o.skill)}<b>×1.3</b></div>`)); }
 }
 
 // タイトル
@@ -195,9 +203,24 @@ function showBackground() {
   const B = BACKGROUNDS[S.route];
   const sec = ui.querySelector('.select');
   sec.innerHTML = `<h2>${esc(B.q)}</h2><p class="bgnote">選んだことが、仕事のどこかで生きるかも</p><div class="opts bgopts">${Object.entries(B.opts).map(([id, o]) => `<button class="opt" data-b="${id}"><span><b>${esc(o.label)}</b></span></button>`).join('')}</div>`;
-  sec.querySelectorAll('.opt').forEach((b) => { b.onclick = () => { tapSound(); audio.sfx('whoosh'); A.background(b.dataset.b); }; });
+  sec.querySelectorAll('.opt').forEach((b) => { b.onclick = () => { tapSound(); showSkillCard(b.dataset.b); }; });
 }
+function showSkillCard(id) {
+  const o = BACKGROUNDS[S.route].opts[id];
+  const sec = ui.querySelector('.select');
+  sec.innerHTML = `<div class="skillcard"><small>SKILL GET</small><p class="from">「${esc(o.label)}」を選んだキミの得意スキル</p><h2>${esc(o.skill)}</h2><p class="eff">${esc(o.desc)}</p><p class="bonus">その作業の点が <b>×1.3</b></p></div><button class="opt go"><span><b>これでいく！</b></span></button><button class="back">選び直す</button>`;
+  audio.sfx('shakin'); buzz([20, 30, 40]);
+  setTimeout(() => { const c = sec.querySelector('.skillcard'); if (c) burst(...centerOf(c), 22, 'star', 1.5); }, 120);
+  sec.querySelector('.go').onclick = () => { tapSound(); audio.sfx('whoosh'); A.background(id); };
+  sec.querySelector('.back').onclick = () => { tapSound(); showBackground(); };
+}
+const perkInfo = () => (S.route && S.bgPick ? BACKGROUNDS[S.route].opts[S.bgPick] : null);
 const bgLabel = () => (S.route && S.bgPick ? BACKGROUNDS[S.route].opts[S.bgPick].label : '');
+// 会話の {bg} を選んだ経歴に置きかえる（「その他」のときは自然な言い方に）
+function bgText(s) {
+  if (S.bgPick === 'other') s = s.replace('好きだった授業は「{bg}」。', '好きな授業は、いろいろあった。').replace('前の仕事は「{bg}」。', '前の仕事は、車とは関係のない仕事。').replace('{bg}の経験も', '前の仕事の経験も');
+  return s.replaceAll('{bg}', bgLabel());
+}
 // 会話
 function buildTalk() {
   const el = h(`<section class="talk">
@@ -234,7 +257,7 @@ function updateTalk(dt) {
     view.name.textContent = NAMES[L.who] || '';
     view.name.className = 'name ' + L.who;
     view.name.hidden = !NAMES[L.who];
-    view.full = (L.text || '').replaceAll('{bg}', bgLabel()); view.typed = 0; view.text.textContent = '';
+    view.full = bgText(L.text || ''); view.typed = 0; view.text.textContent = '';
     view.text.className = 'text' + (L.who === 'narr' ? ' narr' : '');
     if (L.clock) { view.clock.textContent = L.clock; view.clock.hidden = false; }
     view.call.hidden = !L.call; view.call.innerHTML = '';
@@ -286,7 +309,7 @@ function updatePlan() {
   view.order.querySelectorAll('li').forEach((li) => { const ok = P.done.includes(li.dataset.id); li.classList.toggle('ok', ok); li.querySelector('i').textContent = ok ? '✓' : ''; li.querySelector('b').textContent = ok ? PARTS[li.dataset.id].name : ''; /* 決めた行は部品の名前だけの1行に縮める（車が隠れないように） */ });
   view.tray.querySelectorAll('.card-part').forEach((b) => { b.classList.toggle('used', P.done.includes(b.dataset.id)); b.classList.toggle('held', P.holding === b.dataset.id); });
   const showSlots = P.sub === 'slot';
-  view.slotMarks.forEach((m) => { m.show = showSlots; });
+  view.slotMarks.forEach((m) => { m.show = showSlots; m.el.classList.toggle('hint', showSlots && A.perk('plan') && P.holding && m.id === 'slot_' + PARTS[P.holding].slot); });
   $('#stage-guide').textContent = P.sub === 'pick' ? '困りごとに合う部品を、下から選ぼう' : P.sub === 'slot' ? `${PARTS[P.holding].name}を付ける場所をタップ（見えない場所は、車を回すと出てくる）` : P.sub === 'stamp' ? '図面にハンコを押そう' : '図面OK！';
   if (P.sub === 'stamp' && !view.stampBtn) {
     view.stampBtn = h('<div class="bottom-bar act"><button class="btn pulse">確認のハンコを押す</button></div>');
@@ -484,7 +507,7 @@ function startDrive(x, y, e) {
   const want = D.screwed.length;
   if (k !== want && D.screwMiss < C.screwAssist) { A.screw(bu, bv); return; } // 順番ちがい（先輩が教えてくれる）
   const i = want, bolt = C.screwKind[i] === 'bolt';
-  const DUR = bolt ? 700 : 520;
+  const DUR = (bolt ? 700 : 520) * (A.perk('wood') ? 0.6 : 1); // 得意なら速い
   D._drv = { i, k: 0, bolt, t0: performance.now(), done: 0 };
   audio.play('drill', bolt ? 0.78 : 1.15, DUR / 1000 + 0.05);
   clearInterval(driveT);
@@ -592,7 +615,7 @@ function bindGesture(pic, how) {
     down = true; last = pos(e);
     try { pic.setPointerCapture(e.pointerId); } catch {}
     if (how === 'look') { pic.style.setProperty('--lx', `${last.x}px`); pic.style.setProperty('--ly', `${last.y}px`); }
-    if (how === 'measure') { audio.play('tap'); let t0 = performance.now(); holdT = setInterval(() => { const t = performance.now(); set(prog + (t - t0) / 900); t0 = t; }, 30); } /* 実際の時間で数える（重い端末でも0.9秒で測れる） */
+    if (how === 'measure') { audio.play('tap'); let t0 = performance.now(); holdT = setInterval(() => { const t = performance.now(); set(prog + (t - t0) / (A.perk('inspect') ? 520 : 900)); t0 = t; }, 30); } /* 実際の時間で数える（重い端末でも0.9秒で測れる） */
   });
   pic.addEventListener('pointermove', (e) => {
     if (!down || done) return;
@@ -600,7 +623,7 @@ function bindGesture(pic, how) {
     if (how === 'look') {
       pic.style.setProperty('--lx', `${p.x}px`); pic.style.setProperty('--ly', `${p.y}px`);
       { const sp = SPOT[S.inspect?.open] || [0.5, 0.5, 0.25]; if (Math.hypot(p.x / p.w - sp[0], p.y / p.h - sp[1]) < Math.max(0.22, sp[2] * 1.3)) near = true; } // 大事な所（光る丸の所）を照らした
-      set(Math.min(near ? 1 : 0.85, prog + Math.hypot(dx, dy) / (p.w * 1.6)));
+      set(Math.min(near ? 1 : 0.85, prog + Math.hypot(dx, dy) / (p.w * (A.perk('inspect') ? 0.9 : 1.6))));
     } else if (how === 'spin') {
       pic.style.setProperty('--spin', `${(parseFloat(pic.style.getPropertyValue('--spin')) || 0) + dx * 1.5}deg`);
       set(prog + Math.abs(dx) / (p.w * 1.8));
@@ -725,7 +748,7 @@ function buildTest(pad, id) {
     pad.classList.add('t-shake');
     pad.innerHTML = '<div class="track"><span>◀</span><div class="grip">揺する</div><span>▶</span></div><div class="meter"><i></i></div>';
     const tr = pad.querySelector('.track'), gp = pad.querySelector('.grip'), mt = pad.querySelector('.meter i');
-    let lastX = null, dir = 0, turns = 0, fin = false;
+    let lastX = null, dir = 0, turns = 0, fin = false; const need = A.perk('final') ? 3 : 5; // 得意なら3回でよい
     tr.onpointerdown = (e) => { if (fin) return; try { tr.setPointerCapture(e.pointerId); } catch {} lastX = e.clientX; };
     tr.onpointermove = (e) => {
       if (lastX == null || fin) return;
@@ -735,12 +758,12 @@ function buildTest(pad, id) {
       const d = Math.sign(dx); lastX = e.clientX;
       if (d !== dir) {
         if (dir !== 0) {
-          turns++; mt.style.width = `${Math.min(100, turns / 5 * 100)}%`;
+          turns++; mt.style.width = `${Math.min(100, turns / need * 100)}%`;
           car?.shake(0.45);
           const [cx, cy] = centerOf(gp);
           if (bad()) { audio.sfx('rattle'); buzz([18, 15, 18]); popAt(cx, cy - 30, 'ガタッ！', 'bad'); shakeFrame(); }
           else { audio.sfx('firm'); buzz(12); popAt(cx, cy - 30, 'ゴン', 'good'); }
-          if (turns >= 5) { fin = true; setTimeout(() => done(!bad()), 450 / TS); }
+          if (turns >= need) { fin = true; setTimeout(() => done(!bad()), 450 / TS); }
         }
         dir = d;
       }
@@ -812,7 +835,7 @@ function buildFix(pad, id) {
   pad.classList.add('t-wrench');
   pad.innerHTML = '<div class="dial"><div class="gauge"></div><div class="bolt"></div><div class="arm"><i></i></div><b class="pct">0%</b></div><p class="hint">円にそって右回り（時計回り）になぞる</p>';
   const dial = pad.querySelector('.dial'), arm = pad.querySelector('.arm'), gauge = pad.querySelector('.gauge'), pct = pad.querySelector('.pct');
-  const NEED = 540, OVER = 70; // 1回転半で規定のトルク。そのあと 70° 以上回すと締めすぎ
+  const NEED = 540, OVER = A.perk('final') ? 150 : 70; // 1回転半で規定のトルク。そのあと OVER° 以上回すと締めすぎ（得意なら幅が広い）
   let deg = 0, lastA = null, tickAcc = 0, clicked = false, rot = 0;
   const angle = (e) => { const r = dial.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
   const draw = () => { const k = Math.min(1.2, deg / NEED); gauge.style.setProperty('--k', k); pct.textContent = `${Math.round(Math.min(k, 1.2) * 100)}%`; dial.classList.toggle('hot', deg > NEED); arm.style.transform = `rotate(${rot}deg)`; };
@@ -891,6 +914,7 @@ function buildResult() {
       <div class="res-left">
         <div class="medal rank-${letter}"><div class="medal-ring"><b>${letter}</b><span>RANK</span></div><div class="medal-title">${esc(R.rank)}</div></div>
         <div class="res-score"><small>得点</small><b>${R.pts.toLocaleString()}</b>${newBest ? '<span class="newbest">自己ベスト更新！</span>' : ''}</div>
+        ${perkInfo() ? `<p class="perkres"><i>得意スキル</i>「${esc(perkInfo().skill)}」（${esc(perkInfo().label)}）で <b>+${(R.perkPts || 0).toLocaleString()}点</b></p>` : ''}
         <div class="res-sub"><span>★ ${R.stars} / ${R.maxStars}</span><span>最大コンボ ${R.maxCombo}</span><span>自己ベスト ${best.toLocaleString()}</span></div>
         <div class="res-rows">${rows}</div>
       </div>
@@ -1008,7 +1032,7 @@ function handleEvents() {
       case 'checked': audio.play('good'); buzz(15); pop('OK！', 'good', 50, 45); break;
       case 'fix': audio.play('perfect'); audio.voice('v_found'); buzz([20, 30, 50]); shakeFrame(); burst(...at(50, 40), 24, 'star', 1.6); break;
       case 'stageClear': showClear(e.kind, e.stars, e.msg); buzz([20, 40, 60]); break;
-      case 'skillLive': audio.sfx('shakin'); buzz([20, 30, 40]); burst(...at(50, 30), 18, 'star', 1.4); pop(`${bgLabel()}の経験が生きた！`, 'perfect', 50, 30); break;
+      case 'skillLive': showSkillLive(); break;
       case 'pts': showPts(e); break;
       case 'comboBreak': pop(`${e.combo}コンボ 終了`, 'miss', 50, 34); break;
       case 'phase': break;

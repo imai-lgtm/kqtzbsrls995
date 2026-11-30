@@ -9,6 +9,7 @@ export const CONFIG = {
   comboStep: 0.05, comboMax: 10,
   // 段取りボーナス：この秒数より早く終えると、早いほど多く（最大300点）。速さだけで評価しないよう、上限は小さめ
   par: { plan: 18, weld: 28, wood: 26, inspect: 28, final: 22 }, parBonus: 1500,
+  perkMult: 1.3, // 得意スキルの作業の点の倍率
   perfectBonus: 600, // ★3でクリアしたときのボーナス（上手さが点に出るように）
   lock: 0.5, // 場面が切りかわってから、この秒数は操作を受けつけない
 
@@ -141,21 +142,21 @@ export const BACKGROUNDS = {
   career: {
     q: '前の仕事は？',
     opts: {
-      service: { label: '接客・販売', stage: 'final', on: 'checked', who: 'makabe', text: '確かめ方がていねいだね。お客さまの目線で見られるのは、接客の経験が生きてる。' },
-      office: { label: '事務', stage: 'plan', on: 'stamp', who: 'makabe', text: '依頼書を読むのが早い。書類に強いのは、事務の経験が生きてるね。' },
-      factory: { label: '工場・製造', stage: 'weld', on: 'seamDone', who: 'makabe', text: '段取りがいい。ものづくりの現場の経験が生きてるね。' },
-      driver: { label: '運転・配送', stage: 'inspect', on: 'examine', who: 'hinata', text: '車の扱いに慣れてるね。運転の仕事の経験、ここで生きるよ。' },
-      other: { label: 'その他', stage: 'wood', on: 'placed', who: 'makabe', text: '手際がいいね。どんな仕事の経験も、現場のどこかで生きる。' },
+      service: { skill: 'お客さま目線', desc: '⑤完成検査：確かめる動作が少なくてすみ、締めすぎにも強い', label: '接客・販売', stage: 'final', on: 'checked', who: 'makabe', text: '確かめ方がていねいだね。お客さまの目線で見られるのは、接客の経験が生きてる。' },
+      office: { skill: '書類に強い', desc: '①依頼書：部品を持つと、付ける場所が金色に光る', label: '事務', stage: 'plan', on: 'stamp', who: 'makabe', text: '依頼書を読むのが早い。書類に強いのは、事務の経験が生きてるね。' },
+      factory: { skill: '段取り力', desc: '②溶接：「ちょうどいい速さ」の幅が広い', label: '工場・製造', stage: 'weld', on: 'seamDone', who: 'makabe', text: '段取りがいい。ものづくりの現場の経験が生きてるね。' },
+      driver: { skill: '車に慣れている', desc: '④点検：照らす・測る・つなぐがすばやい', label: '運転・配送', stage: 'inspect', on: 'examine', who: 'hinata', text: '車の扱いに慣れてるね。運転の仕事の経験、ここで生きるよ。' },
+      other: { skill: '手際のよさ', desc: '③木工：採寸と定規がピタッと合いやすく、締めるのも速い', label: 'その他', stage: 'wood', on: 'placed', who: 'makabe', text: '手際がいいね。どんな仕事の経験も、現場のどこかで生きる。' },
     },
   },
   hs: {
     q: '高校で好きだった授業は？',
     opts: {
-      make: { label: 'ものづくり・実習', stage: 'weld', on: 'seamDone', who: 'makabe', text: 'いい手つきだ。実習でものをつくった経験が生きてるね。' },
-      math: { label: '数学', stage: 'wood', on: 'measured', who: 'makabe', text: '数字に強いと、採寸はお手のもの。数学、ちゃんと役に立つでしょ？' },
-      sports: { label: '体育・部活', stage: 'final', on: 'checked', who: 'makabe', text: '部活で鍛えた体力と集中力は、現場の宝だよ。' },
-      art: { label: '美術・技術', stage: 'plan', on: 'stamp', who: 'makabe', text: '図面を読むのがうまい。美術や技術の授業が生きてるね。' },
-      other: { label: 'その他', stage: 'inspect', on: 'examine', who: 'hinata', text: 'よく見てるね。どんな授業も、どこかで生きるよ。' },
+      make: { skill: '実習の手つき', desc: '②溶接：「ちょうどいい速さ」の幅が広い', label: 'ものづくり・実習', stage: 'weld', on: 'seamDone', who: 'makabe', text: 'いい手つきだ。実習でものをつくった経験が生きてるね。' },
+      math: { skill: '数字に強い', desc: '③木工：採寸と定規がピタッと合いやすく、締めるのも速い', label: '数学', stage: 'wood', on: 'measured', who: 'makabe', text: '数字に強いと、採寸はお手のもの。数学、ちゃんと役に立つでしょ？' },
+      sports: { skill: '体力と集中力', desc: '⑤完成検査：確かめる動作が少なくてすみ、締めすぎにも強い', label: '体育・部活', stage: 'final', on: 'checked', who: 'makabe', text: '部活で鍛えた体力と集中力は、現場の宝だよ。' },
+      art: { skill: '図面を読む力', desc: '①依頼書：部品を持つと、付ける場所が金色に光る', label: '美術・技術', stage: 'plan', on: 'stamp', who: 'makabe', text: '図面を読むのがうまい。美術や技術の授業が生きてるね。' },
+      other: { skill: '観察力', desc: '④点検：照らす・測る・つなぐがすばやい', label: 'その他', stage: 'inspect', on: 'examine', who: 'hinata', text: 'よく見てるね。どんな授業も、どこかで生きるよ。' },
     },
   },
 };
@@ -318,9 +319,11 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
   const rnd = random;
   const s = {};
   const emit = (type, data = {}) => { s.events.push({ type, ...data }); scoreEvent(type, data); };
+  function perkOn(stage) { const B = s.route && s.bgPick && BACKGROUNDS[s.route].opts[s.bgPick]; return !!B && B.stage === (stage || s.phase); }
   function award(n, label, quiet = false) {
     if (n <= 0) return;
     const S0 = s.score;
+    if (perkOn()) { const add = Math.round(n * (C.perkMult - 1)); n += add; s.perkPts += Math.round(add * (1 + Math.min(S0.combo, C.comboMax) * C.comboStep)); } // 得意の作業は点が1.3倍
     const mult = 1 + Math.min(S0.combo, C.comboMax) * C.comboStep;
     const got = Math.round(n * mult);
     S0.pts += got; S0.parts[s.phase] = (S0.parts[s.phase] || 0) + got;
@@ -359,7 +362,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       case 'tested': award(d.bad ? 300 : 120, d.bad ? '異常を発見' : '確認'); break;
       case 'fix': award(P.fix, '直した'); break;
       case 'deliver': award(P.deliver, '納車'); break;
-      case 'skillLive': award(200, '経験が生きた'); break;
+      case 'skillLive': s.perkPts += 200; award(200, '経験が生きた'); break;
       default: break;
     }
   }
@@ -369,7 +372,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
     Object.assign(s, {
       phase: 'title', step: 0, time: 0, playTime: 0, lockT: 0, events: [],
       route: null, // hs（高卒）・career（転職）
-      bgPick: null, bgUsed: false, // 選んだ経歴と、それが生きる場面がもう来たか
+      bgPick: null, bgUsed: false, perkPts: 0, // 選んだ経歴・それが生きる場面がもう来たか・得意で増えた点
       talk: null, plan: null, weld: null, wood: null, inspect: null, final: null,
       cards: [], // 手に入れたカード
       score: { pts: 0, combo: 0, maxCombo: 0, parts: {} }, stageT: 0,
@@ -436,6 +439,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
   const actions = {
     start() { if (s.phase === 'title') { emit('start'); next(); } },
     select(route) { if (s.phase === 'select' && ready() && !s.route && (route === 'hs' || route === 'career')) { s.route = route; s.lockT = 0.3; emit('route', { route }); } },
+    perk(stage) { return perkOn(stage); },
     background(id) { if (s.phase === 'select' && ready() && s.route && BACKGROUNDS[s.route].opts[id]) { s.bgPick = id; next(); } },
     // 会話をすすめる
     tap() {
@@ -735,7 +739,8 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       // いまの先端のマスに出来を書く：ちょうど＝1、速すぎ＝細い（0.45）、遅すぎ＝もりすぎ（0.6）
       const n = C.weld.cells;
       const c = Math.min(n - 1, Math.floor(W.prog * n));
-      const q = W.speed > C.weld.goodHi ? 0.45 : W.speed < C.weld.goodLo ? 0.6 : 1;
+      const hi = C.weld.goodHi * (perkOn('weld') ? 1.3 : 1), lo = C.weld.goodLo * (perkOn('weld') ? 0.75 : 1); // 得意なら幅が広い
+      const q = W.speed > hi ? 0.45 : W.speed < lo ? 0.6 : 1;
       if (W.speed > 0.15) W.cells[W.seam][c] = Math.max(W.cells[W.seam][c] > 0.001 ? W.cells[W.seam][c] * 0.7 + q * 0.3 : q, 0.001);
       if (c !== W.lastCell) { if (W.lastCell != null && c > W.lastCell && W.cells[W.seam][W.lastCell] >= 0.9) { W.goodRun = (W.goodRun || 0) + 1; if (W.goodRun % 4 === 0) emit('beadGood'); } W.lastCell = c; }
       if (W.speed <= 0.15) { W.slowT += dt; } else W.slowT = 0;
@@ -762,7 +767,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
     const D = s.wood;
     const err = Math.abs(D.tape - C.wood.target);
     D.tries++;
-    const g = C.wood.measureGrades.find(([lim]) => err <= lim);
+    const g = C.wood.measureGrades.find(([lim]) => err <= lim * (perkOn('wood') ? 1.8 : 1));
     if (!g && D.tries < 3) { emit('miss', { what: 'measure', err }); say(`${Math.round(D.tape)}mm。1800mmぴったりで止めよう。もう一回！`, 'kind'); D.tape = 0; return; }
     D.measureErr = err;
     emit('measured', { grade: g ? g[1] : 'ok', err, mm: Math.round(D.tape) });
@@ -817,7 +822,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       const mm = Math.abs(G.y - target) * (C.wood.tapeMax / (BD.y1 - BD.y0));
       if (mm > 30 && D.subT < 20) return; // まだ運んでいる途中
       G.tries++;
-      const g = C.wood.guideGrades.find(([lim]) => mm <= lim);
+      const g = C.wood.guideGrades.find(([lim]) => mm <= lim * (perkOn('wood') ? 1.8 : 1));
       if (!g && G.tries < C.wood.guideAssist && D.subT < 20) { emit('miss', { what: 'guide' }); say(`刃の線が墨線から ${mm.toFixed(0)}mm ずれている。ぴったり重ねよう`, 'kind'); return; }
       if (!g) { G.y = target; say('ここだ。定規はクランプでしっかり固定する', 'kind'); }
       G.err = g ? mm : 10;
@@ -928,7 +933,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
     const fit = Object.entries(fitScore).sort((a, b) => b[1] - a[1])[0][0];
     const max = ks.length * 3;
     const rank = stars >= max ? '職人級' : stars >= max - 2 ? '一人前' : stars >= max - 5 ? '頼れる新人' : 'のびしろ大';
-    return { total, stars, maxStars: ks.length * 3, acc: avg('acc'), safe: avg('safe'), care: avg('care'), fit, rank, pts: s.score.pts, maxCombo: s.score.maxCombo };
+    return { total, stars, maxStars: ks.length * 3, acc: avg('acc'), safe: avg('safe'), care: avg('care'), fit, rank, pts: s.score.pts, maxCombo: s.score.maxCombo, perkPts: s.perkPts };
   }
 
   // ---------- 時間を進める ----------
