@@ -150,26 +150,12 @@ export function createStage2D(canvas) {
         const [x, y] = L(bp.p);
         const rr = box.w * 0.034;
         if (bp.h > 0.02) {
-          // 余盛り：うろこ模様のビードが、もこっと盛り上がっている（高さ k に合わせて太く・影も濃く）
-          const k = bp.h;
-          ctx.save();
-          ctx.fillStyle = `rgba(0,0,0,${0.18 + 0.22 * k})`; ctx.beginPath(); ctx.ellipse(x + rr * 0.15, y + rr * 0.3, rr * 1.7, rr * (0.35 + 0.3 * k), 0, 0, Math.PI * 2); ctx.fill();
-          for (let j = -4; j <= 4; j++) {
-            const xx = x + j * rr * 0.36, fall = 1 - Math.pow(Math.abs(j) / 5, 2);
-            const rad = rr * (0.42 + 0.5 * k * fall);
-            const yy = y - rr * 0.45 * k * fall;
-            const g = ctx.createRadialGradient(xx - rad * 0.25, yy - rad * 0.4, rad * 0.1, xx, yy, rad * 1.1);
-            g.addColorStop(0, '#eef1f5'); g.addColorStop(0.5, '#979ea8'); g.addColorStop(1, '#40454e');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(xx, yy, rad * 0.9, rad, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.lineWidth = Math.max(1, rad * 0.14);
-            ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(xx + rad * 0.12, yy, rad * 0.78, -1.1, 1.1); ctx.stroke();
-            ctx.strokeStyle = 'rgba(25,28,34,.5)'; ctx.beginPath(); ctx.arc(xx - rad * 0.05, yy, rad * 0.9, -1.25, 1.25); ctx.stroke();
-          }
-          ctx.restore();
+          const k = bp.h; // 盛り上がりの高さ（ビードの太さで描く：drawBeadSeam）
           if (Wd.sub === 'grind') {
             // 光る印（ここを削る）
-            ctx.save(); ctx.strokeStyle = `rgba(255,214,60,${0.65 + 0.35 * Math.sin(t * 6)})`; ctx.lineWidth = Math.max(2.5, box.w * 0.007);
-            ctx.beginPath(); ctx.arc(x, y, box.w * 0.06, 0, Math.PI * 2); ctx.stroke();
+            ctx.save(); ctx.strokeStyle = `rgba(255,214,60,${0.55 + 0.35 * Math.sin(t * 6)})`; ctx.lineWidth = Math.max(2, box.w * 0.005); ctx.setLineDash([box.w * 0.012, box.w * 0.008]);
+            { const [x0] = L(Math.max(0, bp.p - 0.095)), [x1] = L(Math.min(1, bp.p + 0.095)); const hh = box.w * 0.05; ctx.beginPath(); ctx.roundRect(x0, y - hh / 2, x1 - x0, hh, hh / 2); ctx.stroke(); }
+            ctx.setLineDash([]);
             // 残りの高さのメーター
             ctx.fillStyle = 'rgba(6,16,45,.8)'; ctx.fillRect(x - box.w * 0.035, y + box.w * 0.07, box.w * 0.07, box.w * 0.014);
             ctx.fillStyle = '#ffc61a'; ctx.fillRect(x - box.w * 0.035, y + box.w * 0.07, box.w * 0.07 * k, box.w * 0.014);
@@ -241,9 +227,9 @@ export function createStage2D(canvas) {
       const x = X(sm.a[0] + (sm.b[0] - sm.a[0]) * f), y = Y(sm.a[1] + (sm.b[1] - sm.a[1]) * f);
       const key = si + ':' + c; if (!beadT[key]) beadT[key] = t;
       const heat = Math.max(0, 1 - (t - beadT[key]) / 1.8);
-      const r = box.w * (q < 0.5 ? 0.0085 : q < 0.7 ? 0.017 : 0.0125);
+      let r = box.w * (q < 0.5 ? 0.0085 : q < 0.7 ? 0.017 : 0.0125);
       let g = 0;
-      if (si === 0 && Wd.bumps) { const bp = Wd.bumps.find((b) => Math.abs(b.p - f) <= 0.1001); if (bp) g = 1 - Math.min(1, bp.h); }
+      if (si === 0 && Wd.bumps) { const bp = Wd.bumps.find((b) => Math.abs(b.p - f) <= 0.1001); if (bp) { g = 1 - Math.min(1, bp.h); r *= 1 + 0.55 * Math.min(1, bp.h); } } // 余盛り：まだ削っていないほど太い
       pts.push({ s, x, y, r, q, heat, g });
     }
     // 熱で色が変わった跡（ビードのまわり）

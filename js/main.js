@@ -38,6 +38,8 @@ function layout() {
 }
 window.addEventListener('resize', layout);
 layout();
+// 上の帯（HUD）の高さを CSS に知らせる：コンボ・得意バッジの行の下にパネルを置くため（帯が2行になっても重ならない）
+try { new ResizeObserver(() => { document.documentElement.style.setProperty('--hudH', `${$('#hud').offsetHeight}px`); }).observe($('#hud')); } catch { /* 古いブラウザは決まった高さで */ }
 
 // ---------- 小さな道具 ----------
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -393,6 +395,17 @@ function updateMarks() {
       else { const s2 = (dx >= 0 ? 1 : -1) * ox / 2; a.x -= s2; b.x += s2; }
     }
   }
+  // 車の反対側に、まだの目印が残っているとき：左右に動く矢印で「回せる」ことを知らせる
+  {
+    const open = (S.phase === 'inspect' && S.inspect.open) || (S.phase === 'final' && S.final.open);
+    const hidden = (S.phase === 'inspect' || S.phase === 'final') && !list.fallback ? pts.filter((q) => !q.vis && q.m.show && !q.m.state) : [];
+    if (!view.around && hidden.length) { view.around = h('<div class="around"><i class="al">◀</i><p class="amsg"></p><i class="ar">▶</i></div>'); ui.appendChild(view.around); }
+    if (view.around) {
+      const on = hidden.length > 0 && !open;
+      view.around.classList.toggle('on', on);
+      if (on) view.around.querySelector(".amsg").innerHTML = `<span>↻</span>車の反対側にも <b>あと${hidden.length}か所</b><small>指で左右になぞって、車のまわりを回ろう</small>`;
+    }
+  }
   const W = window.innerWidth;
   for (const q of pts) {
     const half = Math.min(W / 2 - 4, (q.m.el.querySelector('.lbl')?.offsetWidth || 0) / 2 + 4);
@@ -655,10 +668,10 @@ function updateFinal() {
   if (F.open && (!view.sheet || view.sheet.id !== F.open)) {
     view.sheet?.el.remove();
     const id = F.open, T = TEST[id];
-    const el = h(`<div class="sheet panel insp"><p class="req"><b>依頼書</b>${esc(REQ[id])}</p><p class="look"><span class="act">${esc(T.act)}</span>${esc(T.tip)}</p><div class="tpad"></div><p class="tres"></p><div class="okrow" hidden><button class="btn blue okbtn">✓ 依頼書どおり！ 次へ</button></div></div>`);
+    const el = h(`<div class="sheet panel insp"><p class="req"><b>依頼書</b>${esc(REQ[id])}</p><p class="look"><span class="act">${esc(T.act)}</span>${esc(T.tip)}</p><div class="tpad"></div><p class="tres"></p><div class="okrow" hidden><button class="btn okbtn yoshi"><i>指差し確認</i>ヨシ！</button></div></div>`);
     ui.appendChild(el); view.sheet = { id, el, mode: 'test' };
     buildTest(el.querySelector('.tpad'), id);
-    el.querySelector('.okbtn').onclick = (e) => { audio.play('stamp'); buzz(25); burst(e.clientX, e.clientY, 14, 'star'); stampMark(el); setTimeout(() => A.verdict(), 380 / TS); };
+    el.querySelector('.okbtn').onclick = (e) => { if (el.dataset.yoshi) return; el.dataset.yoshi = '1'; audio.play('stamp'); audio.sfx('clank'); buzz([20, 30, 40]); burst(e.clientX, e.clientY, 18, 'star', 1.3); popAt(e.clientX, e.clientY - 50, 'ヨシ！', 'perfect'); stampMark(el); setTimeout(() => A.verdict(), 480 / TS); };
   }
   if (car && car.state.focus !== (F.open || null)) car.focus(F.open || null); /* 確かめる部品にカメラを寄せる */
   view.list.style.visibility = F.open ? 'hidden' : '';
@@ -675,6 +688,17 @@ function updateFinal() {
         const pad = el.querySelector('.tpad'); pad.innerHTML = ''; pad.className = 'tpad';
         buildFix(pad, F.open);
       }, 1100 / TS);
+    } else if (F.retest && !F.tested && view.sheet.mode === 'fix') {
+      // 直った → 3Dで直る様子を見せてから、もう一度確かめる
+      view.sheet.mode = 'retest';
+      const el = view.sheet.el, id = F.open;
+      setTimeout(() => {
+        if (!view.sheet || view.sheet.el !== el) return;
+        el.querySelector('.look').innerHTML = `<span class="act re">確かめ直す</span>直した所を、もう一度${esc(TEST[id].act.replace('て確かめる', 'て確かめよう'))}`;
+        const r = el.querySelector('.tres'); r.textContent = ''; r.className = 'tres'; delete r.dataset.shown;
+        const pad = el.querySelector('.tpad'); pad.innerHTML = '';
+        buildTest(pad, id, true);
+      }, 1500 / TS);
     }
   }
   if (F.sub === 'deliver' && !view.delBtn) {
@@ -704,56 +728,60 @@ function showResult(pad, ok, text) {
   if (ok) { el.querySelector('.okrow').hidden = false; audio.play('kira'); }
   else { audio.play('miss'); shakeFrame(true); buzz([40, 40, 40]); }
 }
-// ---------- 確かめる操作 ----------
-function buildTest(pad, id) {
+// 数字を少しずつ動かして見せる（デジタル表示）
+const fmt1 = (v) => v.toFixed(1);
+// ---------- 確かめる操作（retest：直したあとの確かめ直し） ----------
+function buildTest(pad, id, retest = false) {
   const T = TEST[id];
   const bad = () => id === S.defect && !S.final.fixed;
-  const done = (ok) => { A.test(); showResult(pad, ok, ok ? T.ok : T.bad); updateFinal(); };
+  const done = (ok) => { A.test(); showResult(pad, ok, ok ? (retest ? '直った！ ' : '') + T.ok : T.bad); updateFinal(); };
+  pad.className = 'tpad steel';
   if (id === 'beacon') {
-    // 運転席のスイッチ：押すと「パチッ」→ 回転灯が光る／光らない
+    // 運転席の操作盤：① 安全カバーを上げる → ② スイッチを入れる → 作動ランプと回転灯を見る
     pad.classList.add('t-switch');
-    pad.innerHTML = '<div class="rocker"><i></i><span>回転灯</span></div><p class="hint">スイッチを押す</p>';
-    const rk = pad.querySelector('.rocker');
-    rk.onclick = (e) => {
-      if (rk.classList.contains('on')) return;
-      rk.classList.add('on'); audio.sfx('click'); buzz(15); ripple(e.clientX, e.clientY, 'big');
+    pad.innerHTML = `<div class="dash"><div class="plate">回転灯<small>DC 12V</small></div><div class="sw${retest ? ' open' : ''}"><div class="lever"></div><div class="cover"><span>カバー</span></div></div><div class="led"><i></i><small>作動</small></div></div><p class="hint">${retest ? 'スイッチを入れ直して、もう一度確かめよう' : '① 安全カバーを上げる → ② スイッチを入れる'}</p>`;
+    const sw = pad.querySelector('.sw'), led = pad.querySelector('.led'), hint = pad.querySelector('.hint');
+    sw.onclick = (e) => {
+      if (!sw.classList.contains('open')) { sw.classList.add('open'); audio.sfx('click'); buzz(10); hint.textContent = '② スイッチを入れる'; return; }
+      if (sw.classList.contains('on')) return;
+      sw.classList.add('on'); audio.sfx('click'); audio.sfx('clank'); buzz(18); ripple(e.clientX, e.clientY, 'big');
       setTimeout(() => {
-        if (!bad()) { car?.beacon(true); audio.sfx('rise'); car?.nudge(0.6); burst(...centerOf(rk), 18, 'star', 1.3); done(true); }
-        else { audio.sfx('creak'); popAt(...centerOf(rk), 'シーン…', 'bad'); done(false); }
-      }, 420 / TS);
+        if (!bad()) { led.classList.add('on'); car?.beacon(true); audio.sfx('rise'); car?.nudge(0.6); burst(...centerOf(led), 18, 'star', 1.3); done(true); }
+        else { led.classList.add('dead'); audio.sfx('creak'); popAt(...centerOf(led), 'ランプが点かない…', 'bad'); done(false); }
+      }, 450 / TS);
     };
   } else if (id === 'floor') {
-    // 床に体重をかける：長押しで、ググッ → ドスン
+    // 床に体重をかける：長押しで体重の数字が上がり、たわみ（へこみ）が出ないか見る
     pad.classList.add('t-hold');
-    pad.innerHTML = '<div class="pressbtn"><b>体重をかける</b><small>長押し</small></div>';
-    const pb = pad.querySelector('.pressbtn');
+    pad.innerHTML = '<div class="foot"><div class="boot"></div><b>長押しで体重をかける</b></div><div class="dig"><span>体重</span><b class="kg">0</b><small>kg</small><span>たわみ</span><b class="mm">0.0</b><small>mm</small></div>';
+    const ft = pad.querySelector('.foot'), kg = pad.querySelector('.kg'), mm = pad.querySelector('.mm');
     let t0 = 0, timer = null, k = 0;
-    const stop = () => { clearInterval(timer); timer = null; if (k < 1) { k = 0; pb.style.setProperty('--p', 0); car?.press(0); pb.classList.remove('down'); } };
-    pb.onpointerdown = (e) => {
-      if (k >= 1 || timer) return; e.preventDefault(); try { pb.setPointerCapture(e.pointerId); } catch {}
-      pb.classList.add('down'); audio.sfx('creak'); buzz(10); t0 = performance.now();
+    const stop = () => { clearInterval(timer); timer = null; if (k < 1) { k = 0; kg.textContent = '0'; mm.textContent = '0.0'; car?.press(0); ft.classList.remove('down'); } };
+    ft.onpointerdown = (e) => {
+      if (k >= 1 || timer) return; e.preventDefault(); try { ft.setPointerCapture(e.pointerId); } catch {}
+      ft.classList.add('down'); audio.sfx('creak'); buzz(10); t0 = performance.now();
       timer = setInterval(() => {
         k = Math.min(1, (performance.now() - t0) / 900);
-        pb.style.setProperty('--p', k); car?.press(k);
+        kg.textContent = String(Math.round(k * 65)); mm.textContent = fmt1(k * 0.2); car?.press(k);
         if (k >= 1) {
           clearInterval(timer); timer = null;
-          audio.sfx('thud'); buzz(45); car?.nudge(1); shakeFrame(); burst(...centerOf(pb), 16, 'dust', 1.2); popAt(...centerOf(pb), 'ドスン！', 'good');
-          setTimeout(() => { car?.press(0); pb.classList.remove('down'); done(true); }, 350 / TS);
+          audio.sfx('thud'); buzz(45); car?.nudge(1); shakeFrame(); burst(...centerOf(ft), 16, 'dust', 1.2); popAt(...centerOf(ft), 'ドスン！', 'good');
+          setTimeout(() => { car?.press(0); ft.classList.remove('down'); done(true); }, 350 / TS);
         }
       }, 30);
     };
-    pb.onpointerup = stop; pb.onpointercancel = stop;
+    ft.onpointerup = stop; ft.onpointercancel = stop;
   } else if (id === 'shelf') {
-    // 棚を揺する：左右にこする。折り返すたびに、ガタッ（ゆるい）／ゴン（しっかり）
+    // 棚を揺する：取っ手を左右にこする。揺れ幅（mm）が基準 1mm 以下ならしっかり
     pad.classList.add('t-shake');
-    pad.innerHTML = '<div class="track"><span>◀</span><div class="grip">揺する</div><span>▶</span></div><div class="meter"><i></i></div>';
-    const tr = pad.querySelector('.track'), gp = pad.querySelector('.grip'), mt = pad.querySelector('.meter i');
-    let lastX = null, dir = 0, turns = 0, fin = false; const need = A.perk('final') ? 3 : 5; // 得意なら3回でよい
+    pad.innerHTML = '<div class="track"><span>◀</span><div class="grip"><i></i>揺する</div><span>▶</span></div><div class="dig"><span>揺れ幅</span><b class="mm">0.0</b><small>mm</small><span class="std">基準 1mm以下</span></div><div class="meter"><i></i></div>';
+    const tr = pad.querySelector('.track'), gp = pad.querySelector('.grip'), mt = pad.querySelector('.meter i'), mmEl = pad.querySelector('.mm');
+    let lastX = null, dir = 0, turns = 0, fin = false, maxMM = 0; const need = retest || A.perk('final') ? 3 : 5;
     tr.onpointerdown = (e) => { if (fin) return; try { tr.setPointerCapture(e.pointerId); } catch {} lastX = e.clientX; };
     tr.onpointermove = (e) => {
       if (lastX == null || fin) return;
       const r = tr.getBoundingClientRect();
-      gp.style.left = `${Math.max(12, Math.min(88, (e.clientX - r.left) / r.width * 100))}%`;
+      gp.style.left = `${Math.max(14, Math.min(86, (e.clientX - r.left) / r.width * 100))}%`;
       const dx = e.clientX - lastX; if (Math.abs(dx) < 6) return;
       const d = Math.sign(dx); lastX = e.clientX;
       if (d !== dir) {
@@ -761,6 +789,8 @@ function buildTest(pad, id) {
           turns++; mt.style.width = `${Math.min(100, turns / need * 100)}%`;
           car?.shake(0.45);
           const [cx, cy] = centerOf(gp);
+          const a = bad() ? 9 + Math.random() * 5 : 0.2 + Math.random() * 0.4; maxMM = Math.max(maxMM, a); mmEl.textContent = fmt1(maxMM);
+          mmEl.parentElement.classList.toggle('ng', maxMM > 1);
           if (bad()) { audio.sfx('rattle'); buzz([18, 15, 18]); popAt(cx, cy - 30, 'ガタッ！', 'bad'); shakeFrame(); }
           else { audio.sfx('firm'); buzz(12); popAt(cx, cy - 30, 'ゴン', 'good'); }
           if (turns >= need) { fin = true; setTimeout(() => done(!bad()), 450 / TS); }
@@ -771,12 +801,13 @@ function buildTest(pad, id) {
     const up = () => { lastX = null; gp.style.left = '50%'; };
     tr.onpointerup = up; tr.onpointercancel = up;
   } else if (id === 'hook') {
-    // フックを引っぱる：取っ手を上へ。4つを1つずつ
+    // フックを引っぱる：取っ手を上へ。引っぱる力（kgf）が 50 まで上がれば合格。ゆるいとその前に「グラッ」
     pad.classList.add('t-pull');
-    pad.innerHTML = '<div class="dots">' + [0, 1, 2, 3].map((i) => `<i data-i="${i}">${i + 1}</i>`).join('') + '</div><div class="rail"><div class="handle">引っぱる ▲</div></div>';
-    const rail = pad.querySelector('.rail'), hd = pad.querySelector('.handle'), dots = pad.querySelectorAll('.dots i');
+    const total = retest ? 1 : 4;
+    pad.innerHTML = '<div class="dots">' + [0, 1, 2, 3].map((i) => `<i data-i="${i}"${i >= total ? ' class="skip"' : ''}>${i + 1}</i>`).join('') + '</div><div class="rail"><div class="handle"><i></i>引っぱる ▲</div></div><div class="dig vert"><span>引っぱる力</span><b class="kgf">0</b><small>kgf</small><span class="std">確かめる力 50kgf</span></div>';
+    const rail = pad.querySelector('.rail'), hd = pad.querySelector('.handle'), dots = pad.querySelectorAll('.dots i'), kgf = pad.querySelector('.kgf');
     let i = 0, y0 = null, k = 0, fin = false, loose = false;
-    const mark = () => { dots.forEach((d, j) => d.classList.toggle('cur', j === i)); car?.pullHook(i, 0); };
+    const mark = () => { dots.forEach((d, j) => d.classList.toggle('cur', j === i)); car?.pullHook(i, 0); kgf.textContent = '0'; kgf.parentElement.classList.remove('ng', 'okv'); };
     mark();
     hd.onpointerdown = (e) => { if (fin) return; e.preventDefault(); try { hd.setPointerCapture(e.pointerId); } catch {} y0 = e.clientY; hd.classList.add('drag'); audio.sfx('tick'); };
     hd.onpointermove = (e) => {
@@ -784,13 +815,16 @@ function buildTest(pad, id) {
       const H = rail.getBoundingClientRect().height * 0.62;
       k = Math.max(0, Math.min(1, (y0 - e.clientY) / H));
       hd.style.transform = `translateY(${-k * H}px)`;
-      car?.pullHook(i, k);
-      if (k >= 1 && y0 != null) {
-        y0 = null; loose = bad() && i === 0;
+      const looseNow = bad() && i === 0;
+      kgf.textContent = String(Math.round(k * 50));
+      car?.pullHook(i, looseNow ? Math.min(1, k * 2.2) : k);
+      if ((looseNow && k >= 0.4) || k >= 1) {
+        y0 = null; loose = looseNow;
         const [cx, cy] = centerOf(hd);
-        if (loose) { audio.sfx('rattle'); audio.sfx('creak', 0.05); buzz([30, 20, 30]); popAt(cx, cy - 20, 'グラッ！', 'bad'); shakeFrame(); car?.nudge(0.8); dots[i].classList.add('bad'); }
-        else { audio.sfx('firm'); buzz(15); popAt(cx, cy - 20, 'ガッチリ', 'good'); dots[i].classList.add('ok'); }
-        setTimeout(release, 380 / TS);
+        if (loose) { car?.pullHook(i, 1); audio.sfx('rattle'); audio.sfx('creak', 0.05); buzz([30, 20, 30]); popAt(cx, cy - 20, `${kgf.textContent}kgfでグラッ！`, 'bad'); kgf.parentElement.classList.add('ng'); shakeFrame(); car?.nudge(0.8); dots[i].classList.add('bad'); }
+        else { kgf.textContent = '50'; kgf.parentElement.classList.add('okv'); audio.sfx('firm'); buzz(15); popAt(cx, cy - 20, 'ガッチリ', 'good'); dots[i].classList.add('ok'); }
+        k = 1;
+        setTimeout(release, 420 / TS);
       }
     };
     const release = () => {
@@ -798,61 +832,70 @@ function buildTest(pad, id) {
       if (k >= 1) {
         car?.pullHook(i, loose ? 0.25 : 0); k = 0;
         i++;
-        if (i >= 4) { fin = true; car?.pullHook(-1, 0); const anyBad = bad(); setTimeout(() => done(!anyBad), 250 / TS); return; }
+        if (i >= total) { fin = true; car?.pullHook(-1, 0); const anyBad = bad(); setTimeout(() => done(!anyBad), 250 / TS); return; }
         mark();
-      } else { car?.pullHook(i, 0); k = 0; }
+      } else { car?.pullHook(i, 0); k = 0; kgf.textContent = '0'; }
     };
     hd.onpointerup = () => { if (y0 != null) release(); };
     hd.onpointercancel = hd.onpointerup;
   }
 }
+// 直し終わった：3Dで直る様子を見せる（確かめ直しは updateFinal が用意する）
+function fixedFx(el, text) {
+  const [cx, cy] = centerOf(el);
+  car?.repair(); car?.nudge(0.6);
+  popAt(cx, cy - 40, text, 'perfect'); burst(cx, cy, 20, 'star', 1.4);
+  audio.sfx('firm'); setTimeout(() => audio.play('perfect'), 150 / TS);
+}
 // ---------- 直す操作 ----------
 function buildFix(pad, id) {
+  pad.className = 'tpad steel';
   if (id === 'beacon') {
-    // コネクタを差しこむ：左のプラグを右の差しこみ口まで運ぶ
+    // コネクタ：① 奥まで差しこむ → ② ロックをカチッと押す
     pad.classList.add('t-plug');
-    pad.innerHTML = '<div class="cable"><div class="plugx">プラグ</div><div class="sock">差しこみ口</div></div>';
-    const pl = pad.querySelector('.plugx'), so = pad.querySelector('.sock'), cb = pad.querySelector('.cable');
-    let sx = null, fin = false;
-    pl.onpointerdown = (e) => { if (fin) return; e.preventDefault(); try { pl.setPointerCapture(e.pointerId); } catch {} sx = e.clientX; audio.sfx('tick'); };
+    pad.innerHTML = '<div class="cable"><div class="plugx"><span>コネクタ</span><i class="latch">ロック</i></div><div class="sock">差しこみ口</div></div><p class="hint">① 奥まで差しこむ → ② ロックをカチッと押す</p>';
+    const pl = pad.querySelector('.plugx'), so = pad.querySelector('.sock'), cb = pad.querySelector('.cable'), lt = pad.querySelector('.latch'), hint = pad.querySelector('.hint');
+    let sx = null, inserted = false, locked = false;
+    pl.onpointerdown = (e) => { if (inserted) return; e.preventDefault(); try { pl.setPointerCapture(e.pointerId); } catch {} sx = e.clientX; audio.sfx('tick'); };
     pl.onpointermove = (e) => {
-      if (sx == null || fin) return;
-      const max = so.getBoundingClientRect().left - pl.getBoundingClientRect().width - cb.getBoundingClientRect().left - 4;
+      if (sx == null || inserted) return;
+      const max = so.getBoundingClientRect().left - pl.getBoundingClientRect().width - cb.getBoundingClientRect().left - 4 + so.getBoundingClientRect().width * 0.35;
       const dx = Math.max(0, Math.min(max, e.clientX - sx));
       pl.style.transform = `translateX(${dx}px)`;
-      if (dx >= max - 2) {
-        fin = true; sx = null; pl.classList.add('in');
-        const [cx, cy] = centerOf(so);
-        audio.sfx('plug'); buzz(35); burst(cx, cy, 16, 'spark'); popAt(cx, cy - 30, 'カチャッ！', 'perfect');
-        setTimeout(() => { A.fix('good'); car?.setDefect(null); car?.beacon(true); audio.sfx('rise'); car?.nudge(0.6); }, 450 / TS);
-      }
+      if (dx >= max - 2) { inserted = true; sx = null; pl.classList.add('in'); audio.sfx('plug'); buzz(20); hint.textContent = '② ロックをカチッと押す'; lt.classList.add('ready'); }
     };
-    pl.onpointerup = () => { if (!fin) { sx = null; pl.style.transform = ''; } };
+    pl.onpointerup = () => { if (!inserted) { sx = null; pl.style.transform = ''; } };
     pl.onpointercancel = pl.onpointerup;
+    lt.onclick = (e) => {
+      e.stopPropagation(); if (!inserted || locked) return; locked = true;
+      lt.classList.add('locked'); audio.sfx('click'); audio.sfx('plug', 0.05); buzz(35);
+      A.fix('good'); fixedFx(so, 'カチッ！');
+    };
     return;
   }
-  // トルクレンチ：円をなぞって締める。カチッと鳴ったら止める（回しすぎると締めすぎ）
+  // トルクレンチ：円をなぞって締める。規定トルク 40N·m で「カチッ」と鳴ったら止める（回しすぎると締めすぎ）
+  if (id === 'hook') car?.pullHook(0, 0.25); // ゆるんでいたフック（1番）にカメラを戻す
   pad.classList.add('t-wrench');
-  pad.innerHTML = '<div class="dial"><div class="gauge"></div><div class="bolt"></div><div class="arm"><i></i></div><b class="pct">0%</b></div><p class="hint">円にそって右回り（時計回り）になぞる</p>';
-  const dial = pad.querySelector('.dial'), arm = pad.querySelector('.arm'), gauge = pad.querySelector('.gauge'), pct = pad.querySelector('.pct');
-  const NEED = 540, OVER = A.perk('final') ? 150 : 70; // 1回転半で規定のトルク。そのあと OVER° 以上回すと締めすぎ（得意なら幅が広い）
-  let deg = 0, lastA = null, tickAcc = 0, clicked = false, rot = 0;
+  pad.innerHTML = '<div class="dial"><div class="gauge"></div><div class="bolt"></div><div class="arm"><i></i></div></div><div class="dig vert"><span>トルク</span><b class="nm">0.0</b><small>N·m</small><span class="std">規定 40N·m</span></div><p class="hint">円にそって右回り（時計回り）になぞる</p>';
+  const dial = pad.querySelector('.dial'), arm = pad.querySelector('.arm'), gauge = pad.querySelector('.gauge'), nm = pad.querySelector('.nm');
+  const NEED = 540, OVER = A.perk('final') ? 150 : 70, TQ = 40; // 1回転半で規定トルク。そのあと OVER° 以上回すと締めすぎ
+  let deg = 0, lastA = null, tickAcc = 0, clicked = false, rot = 0, fin = false;
   const angle = (e) => { const r = dial.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
-  const draw = () => { const k = Math.min(1.2, deg / NEED); gauge.style.setProperty('--k', k); pct.textContent = `${Math.round(Math.min(k, 1.2) * 100)}%`; dial.classList.toggle('hot', deg > NEED); arm.style.transform = `rotate(${rot}deg)`; };
-  dial.onpointerdown = (e) => { e.preventDefault(); try { dial.setPointerCapture(e.pointerId); } catch {} lastA = angle(e); };
+  const draw = () => { const k = Math.min(1.25, deg / NEED); gauge.style.setProperty('--k', k); nm.textContent = fmt1(k * TQ); dial.classList.toggle('hot', deg > NEED); nm.parentElement.classList.toggle('okv', clicked && deg <= NEED + OVER); nm.parentElement.classList.toggle('ng', deg > NEED + OVER * 0.6); arm.style.transform = `rotate(${rot}deg)`; };
+  const finishWrench = () => { fin = true; fixedFx(dial, 'ピタッ！'); };
+  dial.onpointerdown = (e) => { if (fin) return; e.preventDefault(); try { dial.setPointerCapture(e.pointerId); } catch {} lastA = angle(e); };
   dial.onpointermove = (e) => {
-    if (lastA == null) return;
+    if (lastA == null || fin) return;
     const a = angle(e); let d = a - lastA; if (d > 180) d -= 360; if (d < -180) d += 360; lastA = a;
     if (d <= 0) return; // 右回りだけ
     deg += d; rot += d; tickAcc += d;
     if (tickAcc >= 24) { tickAcc = 0; audio.sfx('ratchet'); buzz(4); }
     if (!clicked && deg >= NEED) {
       clicked = true; audio.sfx('torque'); buzz(50); car?.nudge(0.7);
-      const [cx, cy] = centerOf(dial); popAt(cx, cy - 40, 'カチッ！', 'perfect'); burst(cx, cy, 14, 'star');
+      const [cx, cy] = centerOf(dial); popAt(cx, cy - 40, 'カチッ！ 40N·m', 'perfect'); burst(cx, cy, 14, 'star');
       dial.classList.add('click');
     }
     if (deg >= NEED + OVER) {
-      // 締めすぎ
       lastA = null; const [cx, cy] = centerOf(dial);
       popAt(cx, cy - 40, '締めすぎ！', 'bad'); audio.sfx('creak'); shakeFrame(true); buzz([60, 40, 60]);
       A.fix('over');
@@ -861,10 +904,9 @@ function buildFix(pad, id) {
     }
     draw();
   };
-  const finishWrench = () => { car?.setDefect(null); car?.shake(0.2); audio.sfx('firm'); setTimeout(() => audio.play('perfect'), 150 / TS); };
   dial.onpointerup = () => {
     lastA = null;
-    if (clicked && deg < NEED + OVER && S.final.fixing) { A.fix('good'); finishWrench(); const [cx, cy] = centerOf(dial); popAt(cx, cy - 40, 'ピタッ！', 'perfect'); burst(cx, cy, 20, 'star', 1.4); }
+    if (!fin && clicked && deg < NEED + OVER && S.final.fixing) { A.fix('good'); finishWrench(); }
   };
   dial.onpointercancel = dial.onpointerup;
   draw();
@@ -1030,7 +1072,8 @@ function handleEvents() {
       case 'found': audio.play('perfect'); audio.sfx('shakin'); buzz([30, 40, 30]); shakeFrame(true); burst(...at(50, 40), 22, 'star', 1.5); pop('異常を発見！', 'perfect', 50, 40); break;
       case 'ok': audio.play('good'); buzz(12); break;
       case 'checked': audio.play('good'); buzz(15); pop('OK！', 'good', 50, 45); break;
-      case 'fix': audio.play('perfect'); audio.voice('v_found'); buzz([20, 30, 50]); shakeFrame(); burst(...at(50, 40), 24, 'star', 1.6); break;
+      case 'fix': buzz([20, 30, 50]); shakeFrame(); break;
+      case 'recheck': audio.voice('v_found'); audio.sfx('hero'); burst(...at(50, 40), 24, 'star', 1.6); break;
       case 'stageClear': showClear(e.kind, e.stars, e.msg); buzz([20, 40, 60]); break;
       case 'skillLive': showSkillLive(); break;
       case 'pts': showPts(e); break;
@@ -1059,7 +1102,7 @@ function updateCombo(popIt) {
   const c = $('#combo'); const n = S.score.combo;
   c.hidden = n < 2;
   c.classList.toggle('hot', n >= 5); c.classList.toggle('fire', n >= 10);
-  if (n >= 2) { c.innerHTML = `<b>${n}</b>コンボ`; if (popIt) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); if (n === 5 || n === 10 || n === 20 || n === 30) { audio.sfx('rise'); buzz([15, 20, 30]); const [x, y] = centerOf(c); burst(x, y, 16, 'spark', 1.3); popAt(x - 60, y + 50, `${n} COMBO!`, 'perfect'); } } }
+  if (n >= 2) { c.innerHTML = `<b>${n}</b>コンボ`; if (popIt) { c.classList.remove('cpop'); void c.offsetWidth; c.classList.add('cpop'); if (n === 5 || n === 10 || n === 20 || n === 30) { audio.sfx('rise'); buzz([15, 20, 30]); const [x, y] = centerOf(c); burst(x, y, 16, 'spark', 1.3); popAt(x - 60, y + 50, `${n} COMBO!`, 'perfect'); } } }
 }
 
 // ---------- テスト用の入口 ----------

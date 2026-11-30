@@ -33,7 +33,7 @@ export const CONFIG = {
     reach: 0.075, // 線からこの距離までなら、トーチが線にのる
     grab: 0.11, // いまの溶接の先端からこの距離までに指を置くと、つづきから溶接できる
     ideal: 0.32, // ちょうどよい速さ（線の長さを1として、1秒に進む割合）
-    goodLo: 0.6, goodHi: 1.55, // ちょうどよい速さの はば（ideal の何倍か）
+    goodLo: 0.5, goodHi: 1.8, // ちょうどよい速さの はば（ideal の何倍か）
     cells: 24, // 溶接のあとを このマスに分けて出来を記録する
     maxStep: 0.06, // 1刻みで進める最大（指が飛んでも一気に進まない）
     // グラインダー：棚板の上の面（物が当たる面）だけ、余盛り（盛り上がったビード）を平らにする。
@@ -41,7 +41,7 @@ export const CONFIG = {
     bumps: [0.1, 0.3, 0.5, 0.7, 0.9], // 余盛りの位置（上の継ぎ目の線の上、0〜1。1つが幅0.2を受け持つ）
     bumpR: 0.1, // この近さを動かすと削れる（線の方向）
     grindRate: 3.5, // 指が動いた距離あたりの削れる量
-    overLimit: 0.35, // 平らになってから、この距離以上削り続けると「えぐれ」
+    overLimit: 1.2, // 平らになった所に、この秒数とどまって削り続けると「えぐれ」
     assistAfter: 18, // 1本の線にこの秒数かかったら、先輩が手をそえる（どこを押しても線にそって進む）
     tackAssist: 8, // 仮付けにこの秒数かかったら、どこを押しても次の角が付く
   },
@@ -421,7 +421,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
     } else if (f.kind === 'inspect') {
       s.inspect = { open: null, checked: {}, examined: {}, miss: 0, falseAlarm: 0, found: 0, t: 0 };
     } else if (f.kind === 'final') {
-      s.final = { checked: [], fixed: false, open: null, fixing: false, tested: false, result: null, delivered: false, miss: 0, fa: 0, over: 0, fixTries: 0, t: 0, sub: 'check' };
+      s.final = { checked: [], fixed: false, open: null, fixing: false, tested: false, result: null, retest: false, delivered: false, miss: 0, fa: 0, over: 0, fixTries: 0, t: 0, sub: 'check' };
     } else if (f.kind === 'result') {
       s.result = makeResult();
     }
@@ -617,6 +617,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       const F = s.final;
       if (s.phase !== 'final' || !ready() || !F.open || !F.tested || F.fixing) return;
       const id = F.open;
+      if (F.retest) { F.retest = false; emit('recheck', { id }); say('よし、直った。見つけたら、その場で直して、もう一度確かめる。それが完成検査だ', 'smile'); }
       F.checked.push(id); F.open = null; emit('checked', { id }); s.lockT = 0.2;
       afterCheck();
     },
@@ -629,10 +630,9 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
         say('締めすぎ！ ねじ山をいためてしまう。いったんゆるめて、カチッと鳴ったら止めよう', 'stop');
         return;
       }
-      F.fixed = true; F.fixing = false; emit('fix', { id: F.open, q });
-      F.checked.push(F.open); F.open = null;
-      say('よし、直った。お客さまに出す前に見つけられたら、それでいい', 'smile');
-      afterCheck();
+      // 直した → 本物の完成検査と同じく、もう一度確かめ直す（確かめて「ヨシ」で終わり）
+      F.fixed = true; F.fixing = false; F.tested = false; F.result = null; F.retest = true; emit('fix', { id: F.open, q });
+      say('直した。でも、直したら必ずもう一度確かめる。もう一回やってみよう', 'explain');
     },
     deliver() {
       const F = s.final;
@@ -692,7 +692,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       return;
     }
     if (W.sub === 'grind') {
-      if (!down) { W.lastP = null; if (W.down) emit('grinder', { on: false }); W.down = false; return; }
+      if (!down) { W.lastP = null; W.flatB = null; if (W.down) emit('grinder', { on: false }); W.down = false; return; }
       const sm = C.weld.seams[0];
       const pr = project([x, y], sm.a, sm.b);
       if (!W.down) { W.down = true; emit('grinder', { on: true }); }
@@ -703,11 +703,14 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       const help = W.t - W.grindT0 > 20; // 手こずったら先輩が手をそえる（線の上なら、残っている盛り上がりを削れる）
       if (pr.d < (W.t - W.grindT0 > 40 ? 0.5 : 0.07) && moved > 0) {
         const b = help ? W.bumps.filter((q) => q.h > 0.02).sort((u, v) => Math.abs(u.p - pr.t) - Math.abs(v.p - pr.t))[0] : W.bumps.find((q) => Math.abs(q.p - pr.t) < C.weld.bumpR);
+        if (!b || b.h > 0) W.flatB = null;
         if (b) {
           W.grinding = b;
           if (b.h > 0) { b.h = Math.max(0, b.h - moved * C.weld.grindRate); if (b.h === 0) emit('bumpFlat', { p: b.p }); }
           else {
-            b.over += moved;
+            // 平らになった所に、とどまって削り続けたときだけ「削りすぎ」（通りすぎるだけなら大丈夫）
+            if (W.flatB !== b) { W.flatB = b; W.flatT0 = W.t; }
+            b.over = W.t - W.flatT0;
             if (b.over > C.weld.overLimit && !b.gouged) { b.gouged = true; W.gouge++; emit('miss', { what: 'gouge' }); say('削りすぎ！ 平らになったら次へ。えぐれると、そこが弱くなる', 'stop'); }
           }
         }
@@ -740,7 +743,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
       const n = C.weld.cells;
       const c = Math.min(n - 1, Math.floor(W.prog * n));
       const hi = C.weld.goodHi * (perkOn('weld') ? 1.3 : 1), lo = C.weld.goodLo * (perkOn('weld') ? 0.75 : 1); // 得意なら幅が広い
-      const q = W.speed > hi ? 0.45 : W.speed < lo ? 0.6 : 1;
+      const q = W.speed > hi ? Math.max(0.45, 1 - (W.speed - hi) / hi * 0.9) : W.speed < lo ? Math.max(0.6, 1 - (lo - W.speed) / lo * 0.8) : 1; // 外れるほど少しずつ下がる
       if (W.speed > 0.15) W.cells[W.seam][c] = Math.max(W.cells[W.seam][c] > 0.001 ? W.cells[W.seam][c] * 0.7 + q * 0.3 : q, 0.001);
       if (c !== W.lastCell) { if (W.lastCell != null && c > W.lastCell && W.cells[W.seam][W.lastCell] >= 0.9) { W.goodRun = (W.goodRun || 0) + 1; if (W.goodRun % 4 === 0) emit('beadGood'); } W.lastCell = c; }
       if (W.speed <= 0.15) { W.slowT += dt; } else W.slowT = 0;
@@ -906,7 +909,7 @@ export function createGame({ config = CONFIG, random = Math.random } = {}) {
     // ★は、その仕事でいちばん大事なことで決める
     let stars = 1;
     if (kind === 'plan') { const m = s.plan.miss + s.plan.slotMiss; stars = m === 0 ? 3 : m <= 2 ? 2 : 1; }
-    else if (kind === 'weld') { const q = acc; stars = q >= 0.88 && s.weld.ppeMiss === 0 && !s.weld.gouge ? 3 : q >= 0.7 ? 2 : 1; }
+    else if (kind === 'weld') { const q = acc; stars = q >= 0.85 && s.weld.ppeMiss === 0 && !s.weld.gouge ? 3 : q >= 0.62 ? 2 : 1; }
     else if (kind === 'wood') { const D = s.wood; const pt = (D.measureErr <= 10 && D.tries === 1 ? 2 : D.measureErr <= 30 ? 1 : 0) + (D.guide.err <= 2 && D.guide.tries === 1 ? 1 : 0) + ((D.cut.q ?? 0) >= 0.85 && !D.cut.warned ? 1 : 0) + (D.screwMiss === 0 ? 1 : 0); stars = pt >= 5 ? 3 : pt >= 3 ? 2 : 1; }
     else if (kind === 'inspect') { const I = s.inspect; stars = I.miss === 0 && I.falseAlarm === 0 ? 3 : I.miss <= 1 && I.falseAlarm <= 1 ? 2 : 1; }
     else if (kind === 'final') { const F = s.final; stars = F.over === 0 ? 3 : F.over <= 1 ? 2 : 1; }

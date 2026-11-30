@@ -246,6 +246,8 @@ export function createCar3D(canvas, { low = false } = {}) {
   function pullHook(i, k) { st.hookIdx = i; if (i >= 0) { st.hookPull[i] = k; st.lastHook = i; } dirty = true; }
   function press(k) { st.press = k; dirty = true; }
   function nudge(v = 1) { st.nudge = v; dirty = true; } // カメラを小さくゆらす（ガツン！）
+  // 直る様子を見せる：傾いた棚がまっすぐに戻る・浮いたフックが沈む・回転灯が光る（約1秒）
+  function repair() { st.repairFrom = st.defect; st.repairK = 0; st.defect = null; if (st.repairFrom === 'beacon') beacon(true); if (st.repairFrom === 'hook') { st.lastHook = 0; st.hookIdx = 0; } dirty = true; }
   // ⑤：確かめる部品を、いちばん分かりやすい向きから大きく見せる（null でもとにもどす）
   //   位置は車の中の座標（車がどちらを向いていても同じ見え方）。中の部品のときは車体を半とうめいにする
   //   top：真上から見下ろす（フック・床。4すみが全部見える）
@@ -411,17 +413,27 @@ export function createCar3D(canvas, { low = false } = {}) {
         parts.shelf.rotation.x = Math.sin(st.t * 38) * a;
         parts.shelf.position.y = loose ? Math.abs(Math.sin(st.t * 38)) * st.shelfAmp * 0.02 : 0;
         if (nodes.ShelfMid && loose) nodes.ShelfMid.rotation.z = 0.2 + Math.sin(st.t * 31) * st.shelfAmp * 0.12;
+        else if (nodes.ShelfMid && !st.repairFrom) nodes.ShelfMid.rotation.z = 0;
       }
       // フックを引っぱる：ゆるんだフックは大きく浮いて傾く
       for (let i = 0; i < 4; i++) {
         const hk = nodes['Hook' + i]; if (!hk || hk.userData.y0 == null) continue;
         const loose = st.defect === 'hook' && i === 0;
         const k = st.hookPull[i];
+        if (st.repairFrom === 'hook' && i === 0) continue; // 直っている途中
         hk.position.y = hk.userData.y0 + k * (loose ? 0.09 : 0.004);
         if (loose) hk.rotation.z = 0.1 + k * 0.35 + (k > 0.3 ? Math.sin(st.t * 40) * 0.03 * k : 0);
+        else if (i === 0) hk.rotation.z = 0;
         if (k > 0) moving = true;
       }
       if (st.nudge > 0) { st.nudge = Math.max(0, st.nudge - dt * 4); moving = true; }
+      if (st.repairFrom && st.repairK < 1) {
+        st.repairK = Math.min(1, st.repairK + dt / 1.0); moving = true;
+        const e = st.repairK, back = 1 - (1 - Math.pow(1 - e, 3)) + Math.sin(e * Math.PI * 3) * (1 - e) * 0.15; // 少し行きすぎて戻る
+        if (st.repairFrom === 'shelf' && nodes.ShelfMid) nodes.ShelfMid.rotation.z = 0.2 * back;
+        if (st.repairFrom === 'hook' && nodes.Hook0) { nodes.Hook0.rotation.z = 0.1 * back + st.hookPull[0] * 0.35 * back; nodes.Hook0.position.y = nodes.Hook0.userData.y0 + 0.09 * st.hookPull[0] * Math.max(0, back); }
+        if (e >= 1) { st.hookPull[0] = 0; st.repairFrom = null; }
+      }
       { const tg = HOOKXZ[st.lastHook || 0]; if (!st.hkS) st.hkS = [...tg]; const k = Math.min(1, dt * 4); const dx = tg[0] - st.hkS[0], dz = tg[1] - st.hkS[1]; if (Math.abs(dx) + Math.abs(dz) > 0.002) { st.hkS[0] += dx * k; st.hkS[1] += dz * k; moving = true; } } // 次のフックへ、カメラがすっと移る
     } else setXray(false);
     if (st.mode === 'lift' && st.camGoal != null && !drag) {
@@ -449,7 +461,7 @@ export function createCar3D(canvas, { low = false } = {}) {
   }
 
   return {
-    ready, focus, faceAnchor, setMode, setGhost, place, showPart, setDefect, beacon, shake, pullHook, press, nudge, startDrive, resize, render, screen,
+    ready, focus, faceAnchor, setMode, setGhost, place, showPart, setDefect, beacon, shake, pullHook, press, nudge, repair, startDrive, resize, render, screen,
     get state() { return st; },
     get nodes() { return nodes; }, // テスト用
     // テスト用：部品が画面でしめる四角（px）。直す所が見えるほど大きく映っているか

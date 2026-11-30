@@ -132,7 +132,7 @@ html.land .senpai.low { bottom: auto; top: calc(var(--u) * 19); }
 @keyframes bump { 40% { transform: scale(1.25); color: var(--yellow); } }
 .hud .combo { position: absolute; right: calc(var(--u) * 3); top: 100%; margin-top: calc(var(--u) * 1.5); white-space: nowrap; background: linear-gradient(90deg, #ff8a00, var(--yellow)); color: var(--navy); font-family: 'Zen Kaku Gothic New', sans-serif; font-weight: 900; font-size: calc(var(--u) * 3.4); padding: calc(var(--u) * .4) calc(var(--u) * 2.6); border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .hud .combo b { font-family: Oswald, sans-serif; font-weight: 700; font-size: 1.3em; margin-right: .15em; }
-.hud .combo.pop { animation: comboPop .3s; }
+.hud .combo.cpop { animation: comboPop .3s; }
 @keyframes comboPop { 0% { transform: scale(.6); } 60% { transform: scale(1.2); } }
 .ptpop { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); text-align: center; white-space: nowrap; font-weight: 900; animation: ptUp 1s ease-out forwards; text-shadow: 0 2px 0 var(--navy), 0 0 10px rgba(0,0,0,.5); color: #fff; }
 .ptpop b { display: block; font-family: Oswald, sans-serif; font-size: calc(var(--u) * 9); color: var(--yellow); line-height: 1; }
@@ -495,7 +495,7 @@ html.short .talk .chara { height: 58vh; bottom: calc(var(--u) * 33); }
 /* コンボが続くと熱くなる */
 .hud .combo.hot { background: linear-gradient(90deg, #ff3d00, #ff8a00, var(--yellow)); color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); box-shadow: 0 0 calc(var(--u) * 3) rgba(255, 110, 0, .8); animation: heat 0.9s ease-in-out infinite; }
 .hud .combo.fire { box-shadow: 0 0 calc(var(--u) * 5) rgba(255, 60, 0, .95), 0 0 calc(var(--u) * 10) rgba(255, 160, 0, .6); }
-.hud .combo.hot.pop { animation: comboPop .3s, heat 0.9s .3s ease-in-out infinite; }
+.hud .combo.hot.cpop { animation: comboPop .3s, heat 0.9s .3s ease-in-out infinite; }
 @keyframes heat { 50% { filter: brightness(1.25) saturate(1.2); } }
 /* 納車の上下の黒帯（映画のように） */
 .fx .letterbox { position: absolute; inset: 0; pointer-events: none; z-index: 35; }
@@ -568,3 +568,93 @@ html.land .perkbadge { top: calc(var(--u) * 19); }
 .perkres { margin: calc(var(--u) * 1) auto 0; text-align: center; font-weight: 900; font-size: calc(var(--u) * 3.6); color: #fff; }
 .perkres i { font-style: normal; background: var(--yellow); color: var(--navy); border-radius: 999px; padding: 0 calc(var(--u) * 2); margin-right: calc(var(--u) * 1.5); font-size: .85em; }
 .perkres b { font-family: Oswald, sans-serif; color: var(--yellow); font-size: 1.3em; }
+/* 上の帯のすぐ下に「得意バッジ（左）・コンボ（右）」の行。その下にパネルを置く（重ならないように） */
+:root { --hudH: calc(var(--u) * 17); }
+.perkbadge, html.land .perkbadge { top: calc(var(--hudH) + var(--u) * 1.4); }
+.order, html.land .order { top: calc(var(--hudH) + var(--u) * 8.5); }
+.readout { top: calc(var(--hudH) + var(--u) * 8.5); }
+.hud .combo { z-index: 6; }
+/* 車の反対側にも目印があることを知らせる（左右に動く矢印と、ひとこと） */
+.around { position: absolute; inset: 0; pointer-events: none !important; z-index: 4; opacity: 0; transition: opacity .3s; }
+.around.on { opacity: 1; }
+.around .al, .around .ar { position: absolute; top: 44%; width: calc(var(--u) * 11); height: calc(var(--u) * 16); display: grid; place-items: center; font-style: normal; font-size: calc(var(--u) * 7); color: var(--navy); background: var(--yellow); border-radius: calc(var(--u) * 3); box-shadow: 0 0 calc(var(--u) * 5) rgba(255, 198, 26, .9); }
+.around .al { left: calc(var(--u) * 2); animation: nudgeL 1s ease-in-out infinite; }
+.around .ar { right: calc(var(--u) * 2); animation: nudgeR 1s ease-in-out infinite; }
+@keyframes nudgeL { 50% { transform: translateX(calc(var(--u) * -1.6)); } }
+@keyframes nudgeR { 50% { transform: translateX(calc(var(--u) * 1.6)); } }
+.around .amsg { position: absolute; left: 50%; top: calc(var(--hudH) + var(--u) * 9); transform: translateX(-50%); width: max-content; max-width: 76%; margin: 0; padding: calc(var(--u) * 1.6) calc(var(--u) * 4); border-radius: calc(var(--u) * 3); background: rgba(6, 16, 45, .88); color: #fff; font-weight: 900; font-size: calc(var(--u) * 3.6); text-align: center; line-height: 1.45; box-shadow: 0 0 0 calc(var(--u) * .5) var(--yellow); }
+.around .amsg span { display: inline-block; margin-right: calc(var(--u) * 1.5); color: var(--yellow); font-size: 1.3em; animation: spinIcon 2s linear infinite; }
+.around .amsg b { color: var(--yellow); }
+.around .amsg small { display: block; font-size: calc(var(--u) * 2.9); color: #c9d6f0; }
+@keyframes spinIcon { to { transform: rotate(360deg); } }
+html.land .around .amsg { left: 32%; }
+
+/* ---------- ⑤ 完成検査：工場の操作盤らしい見た目 ---------- */
+.sheet .tpad.steel { background:
+    radial-gradient(circle at 10px 10px, #8a929e 0 2.5px, #3a3f47 3px, transparent 4px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #8a929e 0 2.5px, #3a3f47 3px, transparent 4px),
+    radial-gradient(circle at 10px calc(100% - 10px), #8a929e 0 2.5px, #3a3f47 3px, transparent 4px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #8a929e 0 2.5px, #3a3f47 3px, transparent 4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, #4a525e, #2a2f37 60%, #22262d);
+  border: 2px solid #12161c; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14), inset 0 -4px 8px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3); color: #e6ecf5; padding-top: calc(var(--u) * 3); }
+.sheet .tpad.steel::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 1.4); background: repeating-linear-gradient(-45deg, var(--yellow) 0 calc(var(--u) * 2), #111 calc(var(--u) * 2) calc(var(--u) * 4)); opacity: .9; }
+.sheet .tpad.steel .hint { color: #c9d3e3; }
+.sheet .look .act.re { background: var(--green); }
+/* デジタル表示（液晶） */
+.tpad .dig { display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 1) calc(var(--u) * 3); border-radius: calc(var(--u) * 1.6); background: #0a120c; box-shadow: inset 0 0 0 2px #000, inset 0 2px 6px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .15); color: #7dff9a; font-weight: 700; font-size: calc(var(--u) * 2.9); }
+.tpad .dig b { font-family: Oswald, sans-serif; font-size: calc(var(--u) * 6); line-height: 1; min-width: 2.2ch; text-align: right; text-shadow: 0 0 8px rgba(125, 255, 154, .6); }
+.tpad .dig small { margin-right: calc(var(--u) * 2); }
+.tpad .dig .std { color: #ffd65a; font-size: calc(var(--u) * 2.6); }
+.tpad .dig.ng { color: #ff7a7a; } .tpad .dig.ng b { text-shadow: 0 0 8px rgba(255, 80, 80, .8); }
+.tpad .dig.okv b { color: #b6ffcb; }
+.tpad .dig.vert { flex-direction: column; align-items: center; gap: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 3); }
+.tpad .dig.vert small { margin: 0; }
+/* 運転席の操作盤：安全カバー付きのスイッチと作動ランプ */
+.t-switch .dash { display: flex; align-items: center; gap: calc(var(--u) * 5); }
+.t-switch .plate { padding: calc(var(--u) * 1.4) calc(var(--u) * 2.4); border-radius: calc(var(--u) * 1); background: linear-gradient(180deg, #d8dde5, #9aa3b0); color: #1d2433; font-weight: 900; font-size: calc(var(--u) * 3.4); text-align: center; line-height: 1.2; box-shadow: inset 0 1px 0 #fff, 0 1px 0 #000; }
+.t-switch .plate small { display: block; font-family: Oswald, sans-serif; font-size: calc(var(--u) * 2.4); color: #444c58; }
+.t-switch .sw { position: relative; width: calc(var(--u) * 14); height: calc(var(--u) * 19); border-radius: calc(var(--u) * 2); background: linear-gradient(180deg, #15181d, #0b0d10); box-shadow: inset 0 0 0 2px #333a44, 0 calc(var(--u) * 1) 0 #000; cursor: pointer; perspective: 300px; }
+.t-switch .lever { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 4); height: calc(var(--u) * 10); margin: calc(var(--u) * -5) 0 0 calc(var(--u) * -2); border-radius: calc(var(--u) * 2); background: linear-gradient(90deg, #8a929e, #e6ebf2, #8a929e); transform-origin: 50% 85%; transform: rotate(-28deg); transition: transform .12s; box-shadow: 0 2px 0 #000; }
+.t-switch .sw.on .lever { transform: rotate(28deg); }
+.t-switch .cover { position: absolute; inset: calc(var(--u) * -1); border-radius: calc(var(--u) * 2.4); background: linear-gradient(180deg, rgba(255, 70, 50, .92), rgba(190, 20, 20, .92)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 calc(var(--u) * 1) calc(var(--u) * 2) rgba(0, 0, 0, .5); display: grid; place-items: center; transform-origin: 50% 0; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); animation: glow 1.2s infinite; }
+.t-switch .cover span { color: #fff; font-weight: 900; font-size: calc(var(--u) * 3); writing-mode: vertical-rl; letter-spacing: .1em; }
+.t-switch .sw.open .cover { transform: rotateX(-115deg); animation: none; opacity: .85; }
+.t-switch .sw.open:not(.on) .lever { box-shadow: 0 0 0 calc(var(--u) * .6) var(--yellow), 0 0 calc(var(--u) * 4) var(--yellow); }
+.t-switch .led { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1); font-weight: 900; font-size: calc(var(--u) * 2.8); color: #c9d3e3; }
+.t-switch .led i { width: calc(var(--u) * 9); height: calc(var(--u) * 9); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a4a20, #2a2210); box-shadow: inset 0 0 0 2px #000, 0 0 0 2px #555; }
+.t-switch .led.on i { background: radial-gradient(circle at 35% 30%, #fff6c0, #ffb300 55%, #c26a00); box-shadow: inset 0 0 0 2px #000, 0 0 calc(var(--u) * 6) #ffb300, 0 0 calc(var(--u) * 12) rgba(255, 179, 0, .7); animation: ledPulse .6s ease-in-out infinite; }
+.t-switch .led.dead i { animation: ledDead .4s steps(2) 3; }
+@keyframes ledPulse { 50% { filter: brightness(1.4); } }
+@keyframes ledDead { 50% { box-shadow: inset 0 0 0 2px #000, 0 0 0 2px #e63946; } }
+/* 床：しま鋼板の上に安全靴で乗る */
+.t-hold .foot { position: relative; width: calc(var(--u) * 52); height: calc(var(--u) * 15); border-radius: calc(var(--u) * 2); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2); background: repeating-linear-gradient(45deg, #9aa3ae 0 3px, #c7cdd5 3px 6px, #9aa3ae 6px 9px), #b0b7c0; background-blend-mode: multiply; box-shadow: inset 0 0 0 2px #5a626d, 0 calc(var(--u) * 1.2) 0 #1a1e24; cursor: pointer; transition: transform .1s; touch-action: none; }
+.t-hold .foot b { position: relative; color: #0b1f4d; font-size: calc(var(--u) * 3.4); background: rgba(255, 255, 255, .85); border-radius: 999px; padding: calc(var(--u) * .4) calc(var(--u) * 2.4); pointer-events: none; }
+.t-hold .foot .boot { width: calc(var(--u) * 6); height: calc(var(--u) * 10); border-radius: 45% 45% 35% 35%; background: linear-gradient(180deg, #2b2f36, #111); box-shadow: inset 0 calc(var(--u) * -2) 0 #e8a312; pointer-events: none; }
+.t-hold .foot.down { transform: translateY(calc(var(--u) * 1)) scale(.98); box-shadow: inset 0 0 0 2px #5a626d, 0 calc(var(--u) * .2) 0 #1a1e24; }
+/* 棚：金属の取っ手 */
+.t-shake .track { background: linear-gradient(180deg, #1b1f25, #2c323b); color: #6c7686; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .7); }
+.t-shake .grip { background: linear-gradient(180deg, #f2f5f9, #a8b0bb 50%, #e3e8ee); color: #1d2433; box-shadow: 0 calc(var(--u) * .8) 0 #555c66, 0 0 0 2px #6a727d; display: flex; gap: calc(var(--u) * 1.2); align-items: center; justify-content: center; }
+.t-shake .grip i { width: calc(var(--u) * 1.4); height: calc(var(--u) * 7); border-radius: 999px; background: #6a727d; box-shadow: calc(var(--u) * 2.4) 0 0 #6a727d, calc(var(--u) * -2.4) 0 0 #6a727d; margin-right: calc(var(--u) * 2.6); }
+.t-shake .meter { background: #1b1f25; }
+.t-shake .meter i { background: var(--yellow); }
+/* フック：取っ手を引っぱる */
+.t-pull .rail { background: repeating-linear-gradient(180deg, #2a3039 0 calc(var(--u) * 2), #1d2128 calc(var(--u) * 2) calc(var(--u) * 4)); box-shadow: inset 0 0 0 2px #0f1216; }
+.t-pull .handle { background: linear-gradient(180deg, #ffe06a, var(--yellow)); flex-direction: column; display: flex; align-items: center; justify-content: center; }
+.t-pull .handle i { width: calc(var(--u) * 10); height: calc(var(--u) * 2.4); border: calc(var(--u) * .7) solid #5a4500; border-bottom: 0; border-radius: calc(var(--u) * 2) calc(var(--u) * 2) 0 0; margin-bottom: calc(var(--u) * .4); }
+.t-pull .dots i.skip { opacity: .25; }
+.t-pull .dots i { background: #3a414b; }
+/* コネクタ：差しこんで、ロックを押す */
+.t-plug .plugx { display: flex; gap: calc(var(--u) * 1.6); align-items: center; }
+.t-plug .latch { font-style: normal; font-size: calc(var(--u) * 2.6); background: #3a414b; color: #9aa3ae; padding: calc(var(--u) * .6) calc(var(--u) * 1.4); border-radius: calc(var(--u) * .8); pointer-events: none; }
+.t-plug .latch.ready { pointer-events: auto; background: var(--red); color: #fff; animation: glow 1s infinite; cursor: pointer; }
+.t-plug .latch.locked { background: var(--green); color: #fff; animation: none; transform: translateY(2px); }
+/* トルクレンチ */
+.t-wrench { flex-direction: row !important; gap: calc(var(--u) * 6) !important; flex-wrap: wrap; }
+.t-wrench .hint { width: 100%; text-align: center; margin-top: calc(var(--u) * -1) !important; }
+.t-wrench .dial { background: radial-gradient(circle, #2a2f37 50%, transparent 51%), conic-gradient(from -90deg, var(--yellow) calc(min(var(--k), 1) * 360deg), #1a1e24 0); box-shadow: 0 0 0 2px #0f1216; }
+.t-wrench .dial.click { background: radial-gradient(circle, #2a2f37 50%, transparent 51%), conic-gradient(from -90deg, var(--green) 360deg, #1a1e24 0); }
+.t-wrench .dial.hot { background: radial-gradient(circle, #2a2f37 50%, transparent 51%), conic-gradient(from -90deg, var(--red) 360deg, #1a1e24 0); }
+/* 指差し確認「ヨシ！」 */
+.sheet .okrow .btn.yoshi { position: relative; min-width: 70%; min-height: calc(var(--u) * 15); font-size: calc(var(--u) * 7); letter-spacing: .12em; color: var(--navy); background: linear-gradient(180deg, #ffe680, var(--yellow)); border: calc(var(--u) * .8) solid #111; box-shadow: 0 0 0 calc(var(--u) * .6) var(--yellow), 0 calc(var(--u) * 1.4) 0 #8a6400, 0 calc(var(--u) * 2.5) calc(var(--u) * 5) rgba(0, 0, 0, .4); flex-direction: column; gap: 0; line-height: 1.05; }
+.sheet .okrow .btn.yoshi i { font-style: normal; font-size: calc(var(--u) * 3); letter-spacing: .3em; color: #5a4500; }
