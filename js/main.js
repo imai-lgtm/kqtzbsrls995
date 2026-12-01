@@ -19,7 +19,7 @@ let car = null; // 3D（読みこめなければ null。そのときは目印を
 const st2 = createStage2D(c2);
 
 const NAMES = { makabe: '真壁 先輩（本社工場 溶接部門）', hinata: '日向 先輩（寝屋川工場 整備士）', me: 'キミ', narr: '', sales: '営業', dealer: '販売店の担当さん' };
-const BG = { ceremony: 'bg_ceremony', training: 'bg_training', morning: 'bg_morning', office: 'bg_office', factory: 'bg_factory', lunch: 'bg_lunch', neya: 'bg_neya', break: 'bg_break', evening: 'bg_evening' };
+const BG = { ceremony: 'bg_ceremony', training: 'bg_training', morning: 'bg_morning', office: 'bg_office', factory: 'bg_factory', lunch: 'bg_lunch', neya: 'bg_neya', break: 'bg_break', evening: 'bg_evening', nightwork: 'bg_nightwork' };
 const STAGE_NAME = { plan: '① 依頼書と装備', weld: '② 溶接：棚の骨組み', wood: '③ 木工：荷室の床', inspect: '④ 寝屋川工場で点検', final: '⑤ 完成検査・納車' };
 const CARD_IMG = { kasou: 'kv_p', dealer: 'hp_company', bumon: 'bg_factory', neya: 'bg_neya', anzen: 'bg_morning', mikeiken: 'bg_training', kenshu: 'bg_training', bonus: 'bg_lunch', yasumi: 'bg_evening', ryokou: 'bg_break', chuto: 'bg_break', shikaku: 'bg_training', nagaku: 'bg_neya', kengaku: 'bg_factory', tsukin: 'bg_evening', camper: 'camper' };
 const FIT_IMG = { weld: 'bg_factory', wood: 'bg_factory', inspect: 'bg_neya', plan: 'bg_office' };
@@ -261,7 +261,7 @@ function updateTalk(dt) {
     view.name.hidden = !NAMES[L.who];
     view.full = bgText(L.text || ''); view.typed = 0; view.text.textContent = '';
     view.text.className = 'text' + (L.who === 'narr' ? ' narr' : '');
-    if (L.clock) { view.clock.textContent = L.clock; view.clock.hidden = false; }
+    if (L.clock !== undefined) { view.clock.textContent = L.clock; view.clock.hidden = !L.clock; }
     view.call.hidden = !L.call; view.call.innerHTML = '';
     if (L.call) {
       const b = h(`<button class="btn pulse">${esc(L.call)}</button>`);
@@ -915,9 +915,9 @@ function showReveal() {
   if (S.phase !== 'final') return;
   c3.classList.remove('on'); marks.innerHTML = ''; ui.innerHTML = '';
   $('#hud').hidden = true; senEl.hidden = true;
-  setBg('bg_nightwork');
-  audio.ambient(false); audio.bgm('bgm_end'); audio.voice('v_night');
-  const el = h(`<section class="reveal"><p>その夜。<br>キミも手伝った車が、<br>大阪の道路で働きはじめた。</p><button class="btn">次へ</button></section>`);
+  setBg('bg_evening');
+  audio.ambient(false); audio.bgm('bgm_end');
+  const el = h(`<section class="reveal"><p>販売店さんに、引き渡し完了！<br>キミも手伝った1台が、<br>お客さまのもとへ。</p><button class="btn">次へ</button></section>`);
   el.querySelector('button').onclick = () => { tapSound(); A.proceed(); };
   ui.appendChild(el);
   audio.play('clear');
@@ -993,12 +993,21 @@ function senpaiMessages() {
   mk.push({ who: 'hinata', face: insp + fin >= 5 ? 'smile' : 'explain', name: '日向 先輩（寝屋川工場）', text: `${it}${fn}` });
   return mk;
 }
+function cardHint(id) { // 手に入れていないカードの、手に入る場所のヒント
+  if (id === 'kengaku' || id === 'tsukin') return `もう一方の入り方（${S.route === 'career' ? '高校を卒業して入社' : '転職して入社'}）で遊ぶと手に入る`;
+  if (id === 'camper') return 'かくしカード。依頼書の装備えらびに、ひみつがあるかも';
+  return '職場体験の1日の中で、先輩の話を聞くと手に入る';
+}
 function buildCards() {
   setBg(null, true);
   const el = h(`<section class="scroll">
-    <h2><small>COMPANY CARDS</small>トヨタテックス大阪って、こんな会社</h2>
-    <p class="cardnote">GET の付いていないカードは、もう一方の入り方（${S.route === 'career' ? '高校を卒業して入社' : '転職して入社'}）で遊ぶと手に入るかも</p>
-    <div class="cards">${CARD_ORDER.map((id) => { const c = CARDS[id]; const got = S.cards.includes(id); return `<div class="ccard">${got ? '<span class="got">GET</span>' : ''}<img src="img/${CARD_IMG[id]}.webp" alt="" loading="lazy"><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div>`; }).join('')}</div>
+    <h2><small>COMPANY CARDS</small><span class="nw">トヨタテックス大阪って、</span><span class="nw">こんな会社</span></h2>
+    <p class="cardcount">GET <b>${CARD_ORDER.filter((id) => S.cards.includes(id)).length}</b> / ${CARD_ORDER.length}</p>
+    <div class="cards">${CARD_ORDER.map((id) => {
+      const c = CARDS[id];
+      if (S.cards.includes(id)) return `<div class="ccard"><span class="got">GET</span><img src="img/${CARD_IMG[id]}.webp" alt="" loading="lazy"><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div>`;
+      return `<div class="ccard lock"><div class="q"><img src="img/${CARD_IMG[id]}.webp" alt="" loading="lazy"><i>?</i></div><b>？？？</b><p>${esc(cardHint(id))}</p></div>`;
+    }).join('')}</div>
     <div class="center"><button class="btn" id="go">募集のご案内へ</button></div>
   </section>`);
   ui.appendChild(el);

@@ -258,7 +258,7 @@ export const TALKS = {
     { bg: 'evening', who: 'makabe', face: 'smile', route: 'hs', text: 'キミは、どの仕事がいちばん楽しかった？ 工場見学会で、本物も見においでよ。' },
     { bg: 'evening', who: 'makabe', face: 'explain', route: 'career', text: 'うちは途中から入った人が半分以上。未経験で入って、研修で覚えて、資格を取れば資格手当もつく。', card: 'tsukin' },
     { bg: 'evening', who: 'makabe', face: 'smile', route: 'career', text: '{bg}の経験も、ちゃんと生きてた。気になった部門から、はじめればいい。' },
-    { bg: 'evening', who: 'narr', text: '17時20分。職場体験の1日は、ここまで。' },
+    { bg: 'nightwork', who: 'narr', voice: 'v_night', clock: '', text: '次の日の夜。キミも手伝った車が、大阪の道路で働きはじめた。' },
   ],
 };
 

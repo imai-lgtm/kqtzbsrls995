@@ -520,7 +520,6 @@ html.short .talk .chara { height: 58vh; bottom: calc(var(--u) * 33); }
 .select .bgopts { gap: calc(var(--u) * 2.4); }
 .select .bgopts .opt { min-height: calc(var(--u) * 13); justify-content: center; text-align: center; }
 .select .bgopts .opt b { font-size: calc(var(--u) * 5); }
-.cardnote { margin: calc(var(--u) * -2) 0 calc(var(--u) * 4); text-align: center; color: #c9d6f0; font-weight: 700; font-size: calc(var(--u) * 3.3); }
 html.land .select .bgopts { flex-wrap: wrap; justify-content: center; max-width: calc(var(--u) * 150); }
 html.land .select .bgopts .opt { flex: 0 0 calc(33.3% - var(--u) * 2.4); }
 html.land .select .bgopts .opt b { font-size: calc(var(--u) * 4.2); white-space: nowrap; }
@@ -658,3 +657,14 @@ html.land .around .amsg { left: 32%; }
 /* 指差し確認「ヨシ！」 */
 .sheet .okrow .btn.yoshi { position: relative; min-width: 70%; min-height: calc(var(--u) * 15); font-size: calc(var(--u) * 7); letter-spacing: .12em; color: var(--navy); background: linear-gradient(180deg, #ffe680, var(--yellow)); border: calc(var(--u) * .8) solid #111; box-shadow: 0 0 0 calc(var(--u) * .6) var(--yellow), 0 calc(var(--u) * 1.4) 0 #8a6400, 0 calc(var(--u) * 2.5) calc(var(--u) * 5) rgba(0, 0, 0, .4); flex-direction: column; gap: 0; line-height: 1.05; }
 .sheet .okrow .btn.yoshi i { font-style: normal; font-size: calc(var(--u) * 3); letter-spacing: .3em; color: #5a4500; }
+
+/* 会社カード：手に入れていないカードは伏せる */
+.cardcount { margin: calc(var(--u) * -1) 0 calc(var(--u) * 3); text-align: center; font-family: Oswald, sans-serif; font-size: calc(var(--u) * 4); letter-spacing: .08em; color: rgba(255, 255, 255, .8); }
+.cardcount b { color: var(--yellow); font-size: 1.4em; }
+.ccard.lock { background: #2a3550; color: #c9d2e6; box-shadow: none; outline: 2px dashed rgba(255, 255, 255, .25); outline-offset: -2px; }
+.ccard.lock .q { position: relative; }
+.ccard.lock .q img { filter: grayscale(1) brightness(.25) blur(3px); }
+.ccard.lock .q i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-family: Oswald, sans-serif; font-size: calc(var(--u) * 12); color: rgba(255, 255, 255, .55); }
+.ccard.lock b { color: #fff; letter-spacing: .2em; }
+.ccard.lock p { font-weight: 400; font-size: calc(var(--u) * 2.8); }
+.nw { display: inline-block; }
